@@ -1,2 +1,2 @@
 # example_casino_games
-casion UI for various games
+casino UI for various games
