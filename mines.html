@@ -1,0 +1,1837 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>MINES</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #111827;
+      --nav-bg: #1f2937;
+      --panel-bg: #1e293b;
+      --panel-inner: #0f172a;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #64748b;
+      --accent: #22c55e;
+      --accent-hover: #4ade80;
+      --accent-active: #16a34a;
+      --btn-blue: #2563eb;
+      --btn-blue-hover: #3b82f6;
+      --mine-red: #ef4444;
+      --mine-red-glow: rgba(239,68,68,0.4);
+      --gem-green: #22c55e;
+      --gem-glow: rgba(34,197,94,0.45);
+      --tile-bg: #1e3a5f;
+      --tile-hover: #1d4ed8;
+      --tile-border: #2563eb;
+      --tile-revealed-gem: #052e16;
+      --tile-revealed-mine: #2d0808;
+    }
+
+    body {
+      font-family: 'Space Grotesk', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* NAV */
+    nav {
+      position: sticky; top: 0; z-index: 10;
+      background: var(--nav-bg);
+      padding: 0 1.25rem;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.4);
+    }
+    .nav-inner {
+      max-width: 80rem; margin: 0 auto;
+      height: 3.5rem;
+      display: flex; align-items: center; justify-content: space-between;
+      position: relative;
+    }
+    .nav-logo {
+      font-size: 1.25rem; font-weight: 700; letter-spacing: -0.5px;
+      color: var(--text);
+    }
+    .nav-logo span { color: var(--accent); }
+
+    .balance-wrap {
+      display: flex; overflow: hidden; border-radius: 0.375rem;
+    }
+    .balance-display {
+      display: flex; gap: 0.5rem;
+      background: var(--panel-inner);
+      padding: 0.5rem 0.75rem;
+      font-size: 0.9rem; font-weight: 600; font-variant-numeric: tabular-nums;
+      color: white;
+    }
+    .balance-display .sym { color: var(--muted); }
+    .balance-val { min-width: 4rem; text-align: right; }
+
+    .btn-add {
+      background: var(--btn-blue);
+      padding: 0.5rem 1rem;
+      font-size: 0.875rem; font-weight: 500; color: white;
+      border: none; cursor: pointer; transition: background 0.15s;
+    }
+    .btn-add:hover { background: var(--btn-blue-hover); }
+
+    /* MAIN LAYOUT */
+    .page-content { flex: 1; padding: 1.25rem; }
+    .game-wrapper {
+      max-width: 80rem; margin: 0 auto;
+      display: flex; flex-direction: column; gap: 0;
+      border-radius: 0.5rem; overflow: hidden;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+    }
+    @media (min-width: 1024px) {
+      .game-wrapper { flex-direction: row; }
+    }
+
+    /* SIDEBAR */
+    .sidebar {
+      background: var(--panel-bg);
+      padding: 0.75rem;
+      display: flex; flex-direction: column; gap: 1.25rem;
+      min-width: 18rem;
+    }
+    @media (min-width: 1024px) { .sidebar { max-width: 20rem; } }
+
+    .tab-group {
+      display: flex; gap: 0.25rem;
+      background: var(--panel-inner);
+      border-radius: 9999px; padding: 0.25rem;
+    }
+    .tab-btn {
+      flex: 1; border-radius: 9999px;
+      padding: 0.5rem; font-size: 0.875rem; font-weight: 500;
+      color: white; border: none; cursor: pointer;
+      background: transparent; transition: background 0.15s;
+    }
+    .tab-btn.active { background: #334155; }
+    .tab-btn:hover:not(.active) { background: #1e293b; }
+
+    .field-label {
+      display: block; font-size: 0.875rem; font-weight: 500;
+      color: #cbd5e1; margin-bottom: 0.35rem;
+    }
+
+    .bet-row { display: flex; }
+    .bet-input-wrap { position: relative; flex: 1; }
+    .bet-input-wrap .dollar-sym {
+      position: absolute; left: 0.75rem; top: 50%; transform: translateY(-50%);
+      color: var(--muted); pointer-events: none; user-select: none;
+    }
+    input[type=number] {
+      width: 100%; background: var(--panel-inner);
+      border: 2px solid var(--border);
+      border-radius: 0.375rem 0 0 0.375rem;
+      padding: 0.5rem 0.5rem 0.5rem 1.75rem;
+      font-size: 0.875rem; color: white; font-family: inherit;
+      transition: border-color 0.15s; outline: none;
+    }
+    input[type=number]:hover:not(:disabled) { border-color: #475569; }
+    input[type=number]:focus { border-color: #475569; }
+    input[type=number]:disabled { opacity: 0.5; cursor: not-allowed; }
+    input[type=number]::-webkit-outer-spin-button,
+    input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+    .half-btn, .double-btn {
+      background: #334155; color: white; border: none;
+      padding: 0 1rem; font-weight: 700; font-size: 0.875rem;
+      cursor: pointer; transition: background 0.15s;
+    }
+    .half-btn:hover:not(:disabled), .double-btn:hover:not(:disabled) { background: #475569; }
+    .half-btn:disabled, .double-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .double-btn { border-radius: 0 0.375rem 0.375rem 0; }
+
+    select {
+      width: 100%; appearance: none;
+      background: var(--panel-inner);
+      border: 2px solid var(--border); border-radius: 0.375rem;
+      padding: 0.5rem 2rem 0.5rem 0.75rem;
+      font-size: 0.875rem; color: white; font-family: inherit;
+      cursor: pointer; transition: border-color 0.15s; outline: none;
+    }
+    select:hover:not(:disabled) { border-color: #475569; }
+    select:disabled { opacity: 0.5; cursor: not-allowed; }
+    .select-wrap { position: relative; }
+    .select-arrow {
+      position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%);
+      pointer-events: none; color: var(--muted);
+    }
+
+    /* Mines count display */
+    .mines-info {
+      display: flex; gap: 0.5rem; align-items: center;
+      font-size: 0.8rem; color: var(--muted); margin-top: 0.25rem;
+    }
+    .mines-info .gem-count { color: var(--accent); }
+    .mines-info .mine-count { color: var(--mine-red); }
+
+    .btn-main {
+      border-radius: 0.375rem; padding: 0.75rem;
+      font-size: 1rem; font-weight: 600;
+      border: none; cursor: pointer; transition: all 0.15s;
+      font-family: inherit;
+    }
+    .btn-green {
+      background: var(--accent); color: #0f172a;
+    }
+    .btn-green:hover { background: var(--accent-hover); }
+    .btn-green:active { background: var(--accent-active); }
+    .btn-green:disabled { background: #404040; color: #737373; cursor: not-allowed; }
+
+    .btn-cashout {
+      background: #ca8a04; color: #0f172a;
+    }
+    .btn-cashout:hover { background: #facc15; }
+    .btn-cashout:active { background: #a16207; }
+    .btn-cashout:disabled { background: #404040; color: #737373; cursor: not-allowed; }
+
+    .btn-random {
+      background: #334155; color: white;
+      font-size: 0.875rem;
+    }
+    .btn-random:hover { background: #475569; }
+    .btn-random:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* Multiplier / profit display */
+    .profit-section {
+      display: flex; flex-direction: column; gap: 0.35rem;
+    }
+    .profit-row {
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .profit-label { font-size: 0.875rem; color: #cbd5e1; }
+    .profit-label .mult { font-size: 0.75rem; color: var(--accent); margin-left: 0.25rem; }
+    .profit-val {
+      background: var(--panel-inner);
+      border: 2px solid var(--border);
+      border-radius: 0.375rem;
+      padding: 0.4rem 0.75rem;
+      font-size: 0.875rem; color: white;
+      font-variant-numeric: tabular-nums;
+      display: flex; justify-content: space-between; align-items: center;
+      width: 100%;
+    }
+    .profit-val .currency-icon {
+      width: 1.25rem; height: 1.25rem; border-radius: 50%;
+      background: var(--btn-blue);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.65rem; font-weight: 700; flex-shrink: 0;
+    }
+
+    .footer-controls {
+      display: flex; align-items: center; gap: 1rem;
+      border-top: 1px solid var(--border); padding-top: 0.75rem;
+      margin-top: auto;
+    }
+    .icon-btn {
+      border-radius: 9999px; padding: 0.5rem;
+      background: transparent; border: none; color: #cbd5e1;
+      cursor: pointer; transition: background 0.15s; font-size: 1rem;
+    }
+    .icon-btn:hover { background: #334155; }
+
+    /* GAME AREA */
+    .game-area {
+      flex: 1; background: #111827; position: relative;
+    }
+    .game-inner {
+      max-width: 760px; margin: 0 auto;
+      padding: 0.5rem 1rem 1rem;
+      display: flex; flex-direction: column; align-items: center;
+      gap: 0.5rem; height: 100%;
+    }
+
+    /* Status bar */
+    .status-bar {
+      width: 100%; display: flex; justify-content: center; gap: 1rem;
+      padding: 0.25rem 0;
+    }
+    .status-pill {
+      display: flex; align-items: center; gap: 0.35rem;
+      background: var(--panel-inner);
+      border: 1px solid var(--border);
+      border-radius: 9999px; padding: 0.2rem 0.6rem;
+      font-size: 0.75rem; font-weight: 600;
+    }
+    .status-pill.gem { border-color: rgba(34,197,94,0.4); color: var(--accent); }
+    .status-pill.mine { border-color: rgba(239,68,68,0.4); color: var(--mine-red); }
+    .status-pill.mult { border-color: rgba(250,204,21,0.4); color: #fbbf24; }
+
+    /* THE GRID */
+    #mainUI {
+      width: 100%; position: relative;
+    }
+    .mines-grid {
+      width: min(100%, 420px);
+      margin: 0 auto;
+      display: grid; grid-template-columns: repeat(5, 1fr);
+      gap: clamp(4px, 0.7vw, 7px);
+      padding: clamp(4px, 0.7vw, 7px);
+    }
+
+    .tile {
+      aspect-ratio: 1;
+      border-radius: 0.5rem;
+      border: 2px solid #1d4ed8;
+      background: linear-gradient(145deg, #1e3a5f 0%, #172554 100%);
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      position: relative; overflow: hidden;
+      transition: transform 0.1s, box-shadow 0.1s, background 0.15s;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.05);
+    }
+    .tile:not(.revealed):not(.game-over-tile):hover {
+      transform: scale(1.04);
+      background: linear-gradient(145deg, #1d4ed8 0%, #1e40af 100%);
+      box-shadow: 0 6px 18px rgba(29,78,216,0.5), inset 0 1px 0 rgba(255,255,255,0.1);
+    }
+    .tile:not(.revealed):not(.game-over-tile):active { transform: scale(0.97); }
+    .tile.revealed.gem {
+      background: linear-gradient(145deg, #052e16 0%, #064e3b 100%);
+      border-color: rgba(34,197,94,0.6);
+      box-shadow: 0 4px 16px var(--gem-glow), inset 0 1px 0 rgba(74,222,128,0.1);
+      cursor: default; animation: gemReveal 0.4s cubic-bezier(0.175,0.885,0.32,1.275);
+    }
+    .auto-running .tile.revealed.gem { animation: none; }
+    .auto-running .tile.revealed.mine-all { animation: none; }
+    .tile.revealed.mine {
+      background: linear-gradient(145deg, #2d0808 0%, #450a0a 100%);
+      border-color: rgba(239,68,68,0.6);
+      box-shadow: 0 4px 16px var(--mine-red-glow);
+      cursor: default;
+    }
+    .tile.revealed.mine-all {
+      background: linear-gradient(145deg, #1c0505 0%, #2d0808 100%);
+      border-color: rgba(239,68,68,0.4);
+      cursor: default; animation: mineReveal 0.3s ease;
+    }
+    .tile.inactive { cursor: not-allowed; opacity: 0.7; }
+
+    /* Auto tile selection */
+    .tile.auto-selected {
+      border-color: rgba(251,191,36,0.85) !important;
+      background: linear-gradient(145deg, #2d1d00 0%, #3d2800 100%) !important;
+      box-shadow: 0 4px 16px rgba(251,191,36,0.35), inset 0 1px 0 rgba(251,191,36,0.15) !important;
+    }
+    .tile.auto-selected:hover {
+      transform: scale(1.04);
+      box-shadow: 0 6px 20px rgba(251,191,36,0.5) !important;
+    }
+    .tile-order-badge {
+      position: absolute; top: 3px; right: 4px;
+      font-size: 0.6rem; font-weight: 700;
+      color: #fbbf24; line-height: 1; pointer-events: none;
+    }
+    .grid-select-mode {
+      outline: 2px solid rgba(251,191,36,0.35);
+      outline-offset: 3px; border-radius: 0.5rem;
+    }
+    .grid-select-mode .tile:not(.auto-selected):not(.revealed):hover {
+      border-color: rgba(251,191,36,0.4) !important;
+    }
+    .select-mode-banner {
+      display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+      background: rgba(251,191,36,0.08);
+      border: 1px solid rgba(251,191,36,0.3);
+      border-radius: 0.375rem; padding: 0.35rem 0.75rem;
+      font-size: 0.75rem; color: #fbbf24; font-weight: 500;
+      width: min(100%, 420px); margin: 0 auto;
+      animation: fadeIn 0.2s ease;
+    }
+    .select-mode-banner.hidden { display: none; }
+
+    @keyframes gemReveal {
+      0% { transform: scale(0.7); opacity: 0; }
+      60% { transform: scale(1.1); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes mineReveal {
+      0% { transform: scale(1); }
+      30% { transform: scale(1.1); background: rgba(239,68,68,0.3); }
+      100% { transform: scale(1); }
+    }
+    @keyframes pulse-glow {
+      0%, 100% { box-shadow: 0 4px 16px var(--gem-glow); }
+      50% { box-shadow: 0 4px 28px var(--gem-glow), 0 0 8px var(--gem-glow); }
+    }
+
+    /* Tile content icons */
+    .tile-icon { width: 55%; height: 55%; display: flex; align-items: center; justify-content: center; }
+
+    /* SVG gem */
+    .gem-svg { width: 100%; height: 100%; filter: drop-shadow(0 2px 6px rgba(34,197,94,0.7)); }
+    .mine-svg { width: 90%; height: 90%; filter: drop-shadow(0 2px 6px rgba(239,68,68,0.7)); }
+
+    /* Result overlay */
+    .result-overlay {
+      position: absolute; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(0,0,0,0.75); border-radius: 0.5rem;
+      z-index: 5; flex-direction: column; gap: 0.5rem;
+      animation: fadeIn 0.3s ease;
+    }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    .result-text {
+      font-size: clamp(1.2rem, 3vw, 2rem); font-weight: 700;
+      text-align: center;
+    }
+    .result-text.win { color: var(--accent); }
+    .result-text.lose { color: var(--mine-red); }
+    .result-sub { font-size: clamp(0.8rem, 2vw, 1rem); color: #94a3b8; }
+
+    /* History bar */
+    .history-bar {
+      display: flex; gap: 0.3rem; align-items: center; justify-content: center;
+      height: 1.75rem; width: 100%;
+    }
+    .history-chip {
+      height: 1.5rem; width: 1.5rem; border-radius: 9999px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.6rem; font-weight: 700;
+      animation: chipIn 0.2s ease;
+    }
+    @keyframes chipIn { from { transform: scale(0); } to { transform: scale(1); } }
+    .history-chip.win-chip { background: rgba(34,197,94,0.15); border: 1px solid rgba(34,197,94,0.4); color: var(--accent); }
+    .history-chip.lose-chip { background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.4); color: var(--mine-red); }
+
+    /* Side multiplier panel */
+    .mult-panel {
+      position: absolute; right: -3.5rem; top: 50%; transform: translateY(-50%);
+      display: flex; flex-direction: column;
+      width: clamp(1.5rem, 2.857vw, 2rem);
+      aspect-ratio: 1/4;
+      border-radius: 0.125rem; overflow: hidden;
+    }
+    .mult-step {
+      flex: 1; display: flex; align-items: center; justify-content: center;
+      font-size: clamp(6px, 0.87vw, 8px); color: var(--muted);
+      background: var(--panel-inner); border-bottom: 1px solid var(--border);
+      transition: background 0.2s, color 0.2s;
+    }
+    .mult-step.active-step { background: rgba(34,197,94,0.2); color: var(--accent); }
+
+    footer {
+      padding: 4rem 1.25rem 1rem;
+    }
+    .footer-inner {
+      max-width: 40rem; margin: 0 auto;
+    }
+    .footer-line { height: 1px; background: #334155; }
+    .footer-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0.5rem;
+    }
+    .footer-row p { font-size: 0.875rem; color: var(--muted); }
+    .footer-row a { color: #0891b2; transition: color 0.15s; text-decoration: none; }
+    .footer-row a:hover { color: #06b6d4; }
+
+    /* Responsive */
+    @media (max-width: 640px) {
+      .sidebar { min-width: unset; }
+      .mult-panel { right: -2rem; }
+    }
+
+    /* AUTO BET PANEL */
+    .auto-panel { display: flex; flex-direction: column; gap: 1rem; }
+    .auto-panel.hidden { display: none; }
+    .manual-panel { display: flex; flex-direction: column; gap: 1.25rem; }
+    .manual-panel.hidden { display: none; }
+
+    .auto-row {
+      display: flex; flex-direction: column; gap: 0.35rem;
+    }
+    .auto-row .field-label { margin-bottom: 0; }
+
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+
+    .toggle-row {
+      display: flex; align-items: center; justify-content: space-between;
+      background: var(--panel-inner); border: 2px solid var(--border);
+      border-radius: 0.375rem; padding: 0.4rem 0.75rem;
+    }
+    .toggle-row span { font-size: 0.8rem; color: #cbd5e1; }
+    .toggle-switch { position: relative; display: inline-block; width: 36px; height: 20px; }
+    .toggle-switch input { opacity: 0; width: 0; height: 0; }
+    .toggle-slider {
+      position: absolute; cursor: pointer; inset: 0;
+      background: #334155; border-radius: 9999px; transition: 0.2s;
+    }
+    .toggle-slider:before {
+      content: ''; position: absolute;
+      width: 14px; height: 14px; left: 3px; bottom: 3px;
+      background: white; border-radius: 50%; transition: 0.2s;
+    }
+    .toggle-switch input:checked + .toggle-slider { background: var(--accent); }
+    .toggle-switch input:checked + .toggle-slider:before { transform: translateX(16px); }
+
+    .auto-input-wrap { position: relative; }
+    .auto-input-wrap .prefix {
+      position: absolute; left: 0.6rem; top: 50%; transform: translateY(-50%);
+      color: var(--muted); font-size: 0.8rem; pointer-events: none;
+    }
+    .auto-input-wrap .suffix {
+      position: absolute; right: 0.6rem; top: 50%; transform: translateY(-50%);
+      color: var(--muted); font-size: 0.8rem; pointer-events: none;
+    }
+    .auto-input {
+      width: 100%; background: var(--panel-inner);
+      border: 2px solid var(--border); border-radius: 0.375rem;
+      padding: 0.4rem 1.75rem 0.4rem 0.6rem;
+      font-size: 0.8rem; color: white; font-family: inherit;
+      outline: none; transition: border-color 0.15s;
+    }
+    .auto-input.has-prefix { padding-left: 1.5rem; }
+    .auto-input.has-suffix { padding-right: 1.75rem; }
+    .auto-input:hover:not(:disabled) { border-color: #475569; }
+    .auto-input:focus { border-color: #475569; }
+    .auto-input:disabled { opacity: 0.4; cursor: not-allowed; }
+    .auto-input::-webkit-outer-spin-button,
+    .auto-input::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+    .btn-stop {
+      background: var(--mine-red); color: white;
+    }
+    .btn-stop:hover { background: #f87171; }
+
+    .btn-pick {
+      flex: 1; background: #334155; color: #cbd5e1;
+      border: none; border-radius: 0.375rem;
+      padding: 0.5rem 0.75rem; font-size: 0.8rem; font-weight: 600;
+      cursor: pointer; transition: all 0.15s; font-family: inherit;
+    }
+    .btn-pick:hover { background: #475569; }
+    .btn-pick.active {
+      background: rgba(251,191,36,0.15);
+      border: 1px solid rgba(251,191,36,0.5);
+      color: #fbbf24;
+    }
+    .btn-pick:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-clear {
+      background:#334155;
+	  color: white;
+      border: 1px solid var(--border); border-radius: 0.375rem;
+      padding: 0.5rem 0.65rem; font-size: 0.8rem; font-weight: 500;
+      cursor: pointer; transition: all 0.15s; font-family: inherit;
+    }
+    .btn-clear:hover { background: #334155; color: white; }
+    .btn-clear:disabled { opacity: 0.4; cursor: not-allowed; }
+    .tile-pick-row {
+      display: flex; align-items: center; gap: 0.4rem;
+    }
+    .tile-count-badge {
+      font-size: 0.75rem; color: var(--muted);
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .tile-count-badge .count-num { color: #fbbf24; font-weight: 700; }
+
+    .auto-status {
+      background: var(--panel-inner); border: 1px solid var(--border);
+      border-radius: 0.375rem; padding: 0.5rem 0.75rem;
+      font-size: 0.75rem; color: #94a3b8; text-align: center;
+      min-height: 2rem; line-height: 1.4;
+    }
+    .auto-status .highlight { color: var(--accent); font-weight: 600; }
+    .auto-status .danger { color: var(--mine-red); font-weight: 600; }
+
+    .on-win-row, .on-loss-row {
+      display: flex; flex-direction: column; gap: 0.3rem;
+    }
+    .change-row { display: flex; align-items: center; gap: 0.4rem; }
+    .change-row select {
+      width: auto; flex: 1;
+      padding: 0.4rem 1.5rem 0.4rem 0.5rem;
+      font-size: 0.75rem;
+    }
+    .change-row .auto-input { flex: 0 0 5rem; }
+
+    /* diamonds-style auto-extra */
+    .auto-extra { display: flex; flex-direction: column; gap: 12px; }
+    .text-inp {
+      width: 100%; background: var(--panel-inner);
+      border: 2px solid var(--border); border-radius: 6px;
+      padding: 8px 12px; font-size: .85rem; color: #fff;
+      outline: none; transition: border-color .15s; font-family: inherit;
+      box-sizing: border-box;
+    }
+    .text-inp:hover, .text-inp:focus { border-color: #64748b; }
+    .text-inp:disabled { opacity: 0.4; cursor: not-allowed; }
+    .text-inp::-webkit-outer-spin-button,
+    .text-inp::-webkit-inner-spin-button { -webkit-appearance: none; }
+    .sub-label { font-size: .8rem; font-weight: 500; color: #cbd5e1; margin-bottom: 2px; }
+    .on-row { display: flex; align-items: center; gap: 6px; }
+    .on-row span { font-size: .75rem; color: #94a3b8; white-space: nowrap; }
+    .reset-sm {
+      background: #475569; color: #fff; border: none;
+      border-radius: 4px; padding: 5px 10px; font-size: .75rem;
+      cursor: pointer; font-family: inherit; transition: background .15s;
+    }
+    .reset-sm:hover { background: #64748b; }
+    .reset-sm.active {
+      background: rgba(251,191,36,0.15);
+      border: 1px solid rgba(251,191,36,0.5);
+      color: #fbbf24;
+    }
+    .pct-inp {
+      flex: 1; background: var(--panel-inner);
+      border: 2px solid var(--border); border-radius: 4px;
+      padding: 5px 22px 5px 8px; font-size: .8rem; color: #fff;
+      outline: none; min-width: 0; font-family: inherit;
+      transition: border-color .15s;
+    }
+    .pct-inp:hover, .pct-inp:focus { border-color: #64748b; }
+    .pct-inp:disabled { opacity: 0.4; cursor: not-allowed; }
+    .pct-inp::-webkit-outer-spin-button,
+    .pct-inp::-webkit-inner-spin-button { -webkit-appearance: none; }
+    .pct-unit { font-size: .75rem; color: #64748b; margin-left: -18px; user-select: none; }
+
+    /* ── LIVE STATS PANEL ──────────────────────────────────────────────── */
+    .stats-toggle-row { margin-top: 8px; }
+    .stats-toggle-btn { width: 100%; background: #0f172a; border: 1px solid #4b5563; color: #e5e7eb; border-radius: 6px; padding: 7px 10px; font-size: .78rem; font-weight: 500; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; }
+    .stats-toggle-btn:hover { background: #111827; border-color: #6b7280; }
+    .stats-panel { position: fixed; right: 20px; top: 84px; width: 300px; background: #0f172a; border-radius: 10px; border: 1px solid #1e293b; box-shadow: 0 18px 50px rgba(0,0,0,.7); padding: 16px; z-index: 20; display: flex; flex-direction: column; gap: 12px; }
+    .stats-panel.hidden { display: none; }
+    .stats-header { display: flex; align-items: center; justify-content: space-between; cursor: move; -webkit-user-select: none; user-select: none; }
+    .stats-title { font-size: .9rem; font-weight: 600; color: #e5e7eb; display: flex; align-items: center; gap: 6px; }
+    .stats-title::before { content: ''; width: 12px; height: 12px; border-radius: 999px; background: linear-gradient(135deg,#22c55e,#16a34a); box-shadow: 0 0 12px rgba(34,197,94,.7); }
+    .stats-refresh { background: transparent; border: none; color: #9ca3af; font-size: .9rem; padding: 4px; border-radius: 4px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+    .stats-refresh:hover { background: #1e293b; color: #e5e7eb; }
+    .stats-body { display: flex; flex-direction: column; gap: 12px; }
+    .stats-summary { display: flex; gap: 12px; align-items: flex-end; }
+    .stats-item { flex: 1; }
+    .stats-item.small { flex: .7; }
+    .stats-label { font-size: .7rem; color: #9ca3af; margin-bottom: 2px; font-weight: 500; }
+    .stats-profit { font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .stats-profit.pos { color: #4ade80; }
+    .stats-profit.neg { color: #f87171; }
+    .stats-val { font-size: .9rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+    #liveWins { color: #4ade80; }
+    #liveLosses { color: #f87171; }
+    .chart-container { position: relative; background: #0f172a; border-radius: 8px; padding: 12px 8px 8px 8px; margin-top: 4px; }
+    .chart-title { font-size: .8rem; font-weight: 500; color: #94a3b8; margin-bottom: 8px; }
+    .chart-hover-value { position: absolute; top: 12px; right: 12px; font-size: .9rem; font-weight: 600; font-variant-numeric: tabular-nums; z-index: 10; }
+    .chart-hover-value.pos { color: #4ade80; }
+    .chart-hover-value.neg { color: #f87171; }
+    .chart-wrapper { height: 120px; width: 100%; }
+  </style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-inner">
+    <div class="nav-logo">MINES<span>.</span></div>
+    <div style="position:absolute; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:0.5rem;">
+      <div class="balance-wrap">
+        <div class="balance-display">
+          <span class="sym">$</span>
+          <span class="balance-val" id="balanceDisplay">1,000.00</span>
+        </div>
+        <button class="btn-add" onclick="addFunds()">Add</button>
+      </div>
+    </div>
+    <div></div>
+  </div>
+</nav>
+
+<div class="page-content">
+  <div class="game-wrapper" style="margin-top:1.25rem;">
+
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+      <div class="tab-group">
+        <button class="tab-btn active" id="tabManual" onclick="switchTab('manual')">Manual</button>
+        <button class="tab-btn" id="tabAuto" onclick="switchTab('auto')">Auto</button>
+      </div>
+
+      <!-- MANUAL PANEL -->
+      <div class="manual-panel" id="manualPanel">
+
+      <!-- Bet Amount -->
+      <div>
+        <label class="field-label" for="betAmount">Bet Amount</label>
+        <div class="bet-row">
+          <div class="bet-input-wrap">
+            <span class="dollar-sym">$</span>
+            <input type="number" id="betAmount" min="0.01" step="0.01" value="10.00" placeholder="0.00">
+          </div>
+          <button class="half-btn" onclick="halveBet()" title="½">½</button>
+          <button class="double-btn" onclick="doubleBet()" title="2×">2×</button>
+        </div>
+      </div>
+
+      <!-- Mines Count -->
+      <div>
+        <label class="field-label" for="minesCount">Mines</label>
+        <div class="select-wrap">
+          <select id="minesCount" onchange="updateMinesInfo()">
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="3" selected>3</option>
+            <option value="4">4</option>
+            <option value="5">5</option>
+            <option value="6">6</option>
+            <option value="7">7</option>
+            <option value="8">8</option>
+            <option value="9">9</option>
+            <option value="10">10</option>
+			<option value="11">11</option>
+            <option value="12">12</option>
+			<option value="13">13</option>
+			<option value="14">14</option>
+            <option value="15">15</option>
+			<option value="16">16</option>
+			<option value="17">17</option>
+			<option value="18">18</option>
+			<option value="19">19</option>
+            <option value="20">20</option>
+			<option value="21">21</option>
+			<option value="22">22</option>
+			<option value="23">23</option>
+            <option value="24">24</option>
+          </select>
+          <svg class="select-arrow" xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 256 256">
+            <path d="M216.49,104.49l-80,80a12,12,0,0,1-17,0l-80-80a12,12,0,0,1,17-17L128,159l71.51-71.52a12,12,0,0,1,17,17Z"></path>
+          </svg>
+        </div>
+        <div class="mines-info">
+          <span class="gem-count" id="gemCountLabel">💎 22 gems</span>
+          <span>·</span>
+          <span class="mine-count" id="mineCountLabel">💣 3 mines</span>
+        </div>
+      </div>
+
+      <!-- Gems found / Cashout -->
+      <div id="gemsFoundSection" style="display:none;">
+        <label class="field-label">Gems Found</label>
+        <div style="display:flex; gap:0.5rem; align-items:center;">
+          <div style="font-size:1.5rem; font-weight:700; color:var(--accent);" id="gemsFoundVal">0</div>
+          <div style="color:var(--muted); font-size:0.875rem;">/ <span id="maxGemsLabel">22</span></div>
+        </div>
+      </div>
+
+      <!-- Action buttons -->
+      <button class="btn-main btn-green" id="dropBallBtn" onclick="startGame()">Bet</button>
+      <button class="btn-main btn-cashout" id="cashoutBtn" style="display:none;" onclick="cashout()">
+        Cashout (<span id="cashoutMultLabel">1.00×</span>)
+      </button>
+      <button class="btn-main btn-random" id="randomBtn" style="display:none;" onclick="randomPick()">Random Pick</button>
+
+      <!-- Profit display -->
+      <div class="profit-section">
+        <div class="profit-row">
+          <label class="field-label" style="margin:0;">
+            Total Profit
+            <span class="mult" id="multLabel">(1.00×)</span>
+          </label>
+        </div>
+        <div class="profit-val">
+          <span id="profitDisplay">0.00</span>
+          <span class="currency-icon">$</span>
+        </div>
+      </div>
+
+      </div><!-- end manual-panel -->
+
+      <!-- AUTO BET PANEL -->
+      <div class="auto-panel hidden" id="autoPanel">
+
+        <!-- Bet Amount -->
+        <div>
+          <label class="field-label">Bet Amount</label>
+          <div class="bet-row">
+            <div class="bet-input-wrap">
+              <span class="dollar-sym">$</span>
+              <input type="number" id="autoBetAmount" min="0.01" step="0.01" value="10.00" placeholder="0.00">
+            </div>
+            <button class="half-btn" onclick="autoHalveBet()" title="½">½</button>
+            <button class="double-btn" onclick="autoDoubleBet()" title="2×">2×</button>
+          </div>
+        </div>
+
+        <!-- Mines -->
+        <div>
+          <label class="field-label">Mines</label>
+          <div class="select-wrap">
+            <select id="autoMinesCount">
+              <option value="1">1</option><option value="2">2</option>
+              <option value="3" selected>3</option><option value="4">4</option>
+              <option value="5">5</option><option value="6">6</option>
+              <option value="7">7</option><option value="8">8</option>
+              <option value="9">9</option><option value="10">10</option>
+              <option value="11">11</option><option value="12">12</option>
+              <option value="13">13</option><option value="14">14</option>
+              <option value="15">15</option><option value="16">16</option>
+              <option value="17">17</option><option value="18">18</option>
+              <option value="19">19</option><option value="20">20</option>
+              <option value="21">21</option><option value="22">22</option>
+              <option value="23">23</option><option value="24">24</option>
+            </select>
+            <svg class="select-arrow" xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 256 256">
+              <path d="M216.49,104.49l-80,80a12,12,0,0,1-17,0l-80-80a12,12,0,0,1,17-17L128,159l71.51-71.52a12,12,0,0,1,17,17Z"></path>
+            </svg>
+          </div>
+        </div>
+
+        <!-- Tile Selection -->
+
+
+        <!-- Fallback: random cashout after N gems (shown only when 0 tiles selected) 
+        <div class="auto-row" id="randomCashoutRow">
+          <label class="field-label">Random: cashout after
+            <span style="color:var(--muted);font-size:0.72rem;"> (if no tiles picked)</span>
+          </label>
+          <div class="auto-input-wrap">
+            <span class="suffix">💎</span>
+            <input type="number" class="auto-input has-suffix" id="autoCashoutGems" min="1" max="24" value="1" placeholder="1">
+          </div>
+        </div>
+		-->
+        <!-- Auto Bet Settings -->
+        <div class="auto-extra" id="autoEx">
+          <div>
+            <span class="field-label">Number of Bets</span>
+            <input class="text-inp" id="numBetsI" type="number" min="0" value="0" placeholder="0 = ∞">
+          </div>
+          <div>
+            <div class="sub-label" style="color:#4ade80;">On Win</div>
+            <div class="on-row">
+              <button class="reset-sm" id="winBtn" onclick="toggleWin()">Reset</button>
+              <span>Increase by:</span>
+              <input class="pct-inp" id="winPct" type="number" min="0" value="0">
+              <span class="pct-unit">%</span>
+            </div>
+          </div>
+          <div>
+            <div class="sub-label" style="color:#f87171;">On Loss</div>
+            <div class="on-row">
+              <button class="reset-sm" id="lossBtn" onclick="toggleLoss()">Reset</button>
+              <span>Increase by:</span>
+              <input class="pct-inp" id="lossPct" type="number" min="0" value="0">
+              <span class="pct-unit">%</span>
+            </div>
+          </div>
+          <div>
+            <span class="field-label">Stop on Profit <span style="color:#4ade80;float:right">$<span id="spl">0.00</span></span></span>
+            <input class="text-inp" id="spI" type="number" min="0" value="0" oninput="document.getElementById('spl').textContent=formatMoney(parseFloat(this.value)||0)">
+          </div>
+          <div>
+            <span class="field-label">Stop on Loss <span style="color:#f87171;float:right">$<span id="sll">0.00</span></span></span>
+            <input class="text-inp" id="slI" type="number" min="0" value="0" oninput="document.getElementById('sll').textContent=formatMoney(parseFloat(this.value)||0)">
+          </div>
+        </div>
+
+        <!-- Status -->
+        
+
+        <!-- Start/Stop button -->
+        <button class="btn-main btn-green" id="autoStartBtn" onclick="toggleAutoBet()">Start Auto Bet</button>
+      </div><!-- end auto-panel -->
+
+      <div style="flex:1;"></div>
+
+      <!-- Stats toggle -->
+      <div class="stats-toggle-row">
+        <button class="stats-toggle-btn" id="statsToggleBtn" onclick="toggleStats()">Show Live Stats</button>
+      </div>
+
+      <!-- Footer controls -->
+      <div class="footer-controls" style="display: none">
+        <button class="icon-btn" title="Stats" onclick="showStats()">📊</button>
+        <button class="icon-btn" title="Help" onclick="showHelp()">❓</button>
+        <button class="icon-btn" title="History" onclick="showHistory()" style="margin-left:auto;">🕐</button>
+      </div>
+    </div>
+
+    <!-- GAME AREA -->
+    <div class="game-area">
+      <div class="game-inner">
+
+        <!-- Status pills -->
+        <div class="status-bar" id="statusBar">
+          <div class="status-pill mult">
+            <span>🎯</span>
+            <span id="pillMult">1.00×</span>
+          </div>
+          <div class="status-pill gem">
+            <span>💎</span>
+            <span id="pillGems">0 / 22</span>
+          </div>
+          <div class="status-pill mine">
+            <span>💣</span>
+            <span id="pillMines">3 mines</span>
+          </div>
+        </div>
+
+        <!-- THE MAIN GAME UI -->
+        <div id="mainUI" style="width:100%; position:relative;">
+          <div class="mines-grid" id="minesGrid"></div>
+           <!--<div id="resultOverlay" style="display:none;" class="result-overlay">
+            <div class="result-text" id="resultText">You Win!</div>
+            <div class="result-sub" id="resultSub">+$0.00</div>
+            <button class="btn-main btn-green" style="margin-top:0.5rem; padding:0.5rem 1.5rem; font-size:0.9rem;" onclick="resetGame()">Play Again</button>
+          </div>
+        </div>-->
+
+        <!-- Clear tiles + auto status -->
+        <div id="autoGridControls" style="display:none; align-items:center; gap:0.5rem; width:min(100%, 420px); margin:0 auto;">
+          <button class="btn-clear" id="btnClearTiles" onclick="clearTileSelection()" title="Clear selection" style="white-space:nowrap;">✕ Clear Tiles (<span class="count-num" id="selectedTileCount">0</span> selected)</button>
+          <div class="auto-status" id="autoStatus" style="flex:1; margin:0;">Ready to auto-bet</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- LIVE STATS PANEL -->
+<div class="stats-panel hidden" id="liveStats">
+  <div class="stats-header">
+    <div class="stats-title">Live Stats</div>
+    <button class="stats-refresh" onclick="resetLiveStats()" title="Reset stats">↻</button>
+  </div>
+  <div class="stats-body">
+    <div class="stats-summary">
+      <div class="stats-item">
+        <div class="stats-label">Profit</div>
+        <div class="stats-profit" id="liveProfitVal">$0.00</div>
+      </div>
+      <div class="stats-item small">
+        <div class="stats-label">Wins</div>
+        <div class="stats-val" id="liveWins">0</div>
+      </div>
+      <div class="stats-item small">
+        <div class="stats-label">Losses</div>
+        <div class="stats-val" id="liveLosses">0</div>
+      </div>
+    </div>
+    <div class="chart-container">
+      <div class="chart-title">Profit History</div>
+      <div class="chart-hover-value" id="chartHoverValue"></div>
+      <div class="chart-wrapper">
+        <canvas id="profitChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <div class="footer-inner">
+    <div class="footer-line"></div>
+    <div class="footer-row">
+      <p>Mines &copy; 2026 — Offline Demo</p>
+      <a href="#">Source Code</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+// ─── Game State ────────────────────────────────────────────────
+let balance = 1000.00;
+let gameActive = false;
+let minePositions = new Set();
+let revealedTiles = new Set();
+let currentBet = 0;
+let currentMult = 1.0;
+let history = [];
+
+/* ── LIVE STATS STATE ───────────────────────────────────────────────── */
+let totalProfit   = 0;
+let winCount      = 0;
+let lossCount     = 0;
+let profitHistory = [];
+let statsDragActive = false, statsDragOffsetX = 0, statsDragOffsetY = 0;
+let profitChart   = null;
+const WIN_COLOR      = 'rgb(74,222,128)';
+const WIN_COLOR_FILL = 'rgba(74,222,128,0.3)';
+const LOSS_COLOR     = 'rgb(248,113,113)';
+const LOSS_COLOR_FILL= 'rgba(248,113,113,0.3)';
+const X_AXIS_COLOR   = '#1e293b';
+const POINT_HOVER_COLOR = '#fff';
+
+const GRID_SIZE = 25;
+
+// ─── Multiplier table (approximate house-edge ~1%) ─────────────
+function calcMultiplier(totalTiles, mines, revealed) {
+  // Running product of safe-pick probabilities inverted
+  let mult = 1.0;
+  const houseEdge = 0.99;
+  for (let i = 0; i < revealed; i++) {
+    const safeTiles = totalTiles - mines - i;
+    const remaining = totalTiles - i;
+    mult *= remaining / safeTiles;
+  }
+  return Math.max(1.0, parseFloat((mult * houseEdge).toFixed(4)));
+}
+
+// ─── DOM helpers ──────────────────────────────────────────────
+function $(id) { return document.getElementById(id); }
+
+function formatMoney(n) {
+  return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function updateBalanceUI() {
+  $('balanceDisplay').textContent = formatMoney(balance);
+}
+
+// ─── Init grid ────────────────────────────────────────────────
+function buildGrid() {
+  const grid = $('minesGrid');
+  grid.innerHTML = '';
+  for (let i = 0; i < GRID_SIZE; i++) {
+    const tile = document.createElement('div');
+    tile.className = 'tile';
+    tile.dataset.index = i;
+    tile.addEventListener('click', () => tileClick(i));
+    grid.appendChild(tile);
+  }
+}
+
+function getTile(index) {
+  return $('minesGrid').children[index];
+}
+
+// ─── Gem SVG ──────────────────────────────────────────────────
+function gemSVG() {
+  return `<div class="tile-icon">
+    <svg class="gem-svg" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="gemGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" style="stop-color:#86efac"/>
+          <stop offset="50%" style="stop-color:#22c55e"/>
+          <stop offset="100%" style="stop-color:#15803d"/>
+        </linearGradient>
+      </defs>
+      <polygon points="50,5 90,35 75,95 25,95 10,35" fill="url(#gemGrad)" stroke="rgba(74,222,128,0.5)" stroke-width="2"/>
+      <polygon points="50,5 90,35 50,30 10,35" fill="rgba(134,239,172,0.5)"/>
+      <polygon points="50,30 70,60 50,95 30,60" fill="rgba(0,0,0,0.15)"/>
+      <line x1="50" y1="5" x2="50" y2="30" stroke="rgba(255,255,255,0.4)" stroke-width="1.5"/>
+    </svg>
+  </div>`;
+}
+
+function mineSVG() {
+  return `<div class="tile-icon">
+    <svg class="mine-svg" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="mineGrad" cx="40%" cy="35%">
+          <stop offset="0%" style="stop-color:#f87171"/>
+          <stop offset="100%" style="stop-color:#7f1d1d"/>
+        </radialGradient>
+      </defs>
+      <!-- spikes -->
+      <line x1="50" y1="8" x2="50" y2="22" stroke="#ef4444" stroke-width="5" stroke-linecap="round"/>
+      <line x1="50" y1="78" x2="50" y2="92" stroke="#ef4444" stroke-width="5" stroke-linecap="round"/>
+      <line x1="8" y1="50" x2="22" y2="50" stroke="#ef4444" stroke-width="5" stroke-linecap="round"/>
+      <line x1="78" y1="50" x2="92" y2="50" stroke="#ef4444" stroke-width="5" stroke-linecap="round"/>
+      <line x1="18" y1="18" x2="28" y2="28" stroke="#ef4444" stroke-width="4" stroke-linecap="round"/>
+      <line x1="72" y1="72" x2="82" y2="82" stroke="#ef4444" stroke-width="4" stroke-linecap="round"/>
+      <line x1="82" y1="18" x2="72" y2="28" stroke="#ef4444" stroke-width="4" stroke-linecap="round"/>
+      <line x1="18" y1="82" x2="28" y2="72" stroke="#ef4444" stroke-width="4" stroke-linecap="round"/>
+      <!-- body -->
+      <circle cx="50" cy="50" r="26" fill="url(#mineGrad)" stroke="#dc2626" stroke-width="2"/>
+      <!-- shine -->
+      <circle cx="40" cy="40" r="6" fill="rgba(255,255,255,0.25)"/>
+    </svg>
+  </div>`;
+}
+
+// ─── Start game ───────────────────────────────────────────────
+function startGame() {
+  const bet = parseFloat($('betAmount').value);
+  if (!bet || bet <= 0) { alert('Enter a valid bet amount.'); return; }
+  if (bet > balance) { alert('Insufficient balance!'); return; }
+
+  balance -= bet;
+  currentBet = bet;
+  updateBalanceUI();
+
+  const mines = parseInt($('minesCount').value);
+  minePositions = new Set();
+  revealedTiles = new Set();
+  currentMult = 1.0;
+
+  // Place mines randomly
+  while (minePositions.size < mines) {
+    minePositions.add(Math.floor(Math.random() * GRID_SIZE));
+  }
+
+  gameActive = true;
+  buildGrid();
+  updateUI();
+  showGameControls(true);
+  //$('resultOverlay').style.display = 'none';
+  //$('betAmount').disabled = true;
+  //$('minesCount').disabled = true;
+}
+
+// ─── Tile click ───────────────────────────────────────────────
+function tileClick(index) {
+  // ── Selection mode (auto tab active, not in an active game) ──
+  if (!$('autoPanel').classList.contains('hidden') && !gameActive) {
+    const tile = getTile(index);
+    const existingIdx = autoSelectedTiles.indexOf(index);
+    if (existingIdx !== -1) {
+      // Deselect
+      autoSelectedTiles.splice(existingIdx, 1);
+    } else {
+      // Select
+      autoSelectedTiles.push(index);
+    }
+    updateSelectionUI();
+    rebuildGridSelectionState();
+    return;
+  }
+
+  if (!gameActive) return;
+  if (revealedTiles.has(index)) return;
+
+  const tile = getTile(index);
+
+  if (minePositions.has(index)) {
+    // HIT A MINE — game over
+    tile.classList.add('revealed', 'mine');
+    tile.innerHTML = mineSVG();
+    revealedTiles.add(index);
+    gameOver();
+  } else {
+    // Safe gem
+    tile.classList.add('revealed', 'gem');
+    tile.innerHTML = gemSVG();
+    revealedTiles.add(index);
+
+    const mines = parseInt($('minesCount').value);
+    currentMult = calcMultiplier(GRID_SIZE, mines, revealedTiles.size);
+    updateUI();
+
+    // Check if all gems found
+    const maxGems = GRID_SIZE - mines;
+    if (revealedTiles.size >= maxGems) {
+      cashout(); // auto cashout - all gems found!
+    }
+  }
+}
+
+// ─── Game Over ────────────────────────────────────────────────
+function gameOver() {
+  gameActive = false;
+
+  const revealAll = () => {
+    minePositions.forEach(idx => {
+      if (!revealedTiles.has(idx) || !getTile(idx).classList.contains('mine')) {
+        const t = getTile(idx);
+        t.classList.remove('gem');
+        t.classList.add('revealed', 'mine-all');
+        t.innerHTML = mineSVG();
+      }
+    });
+
+    for (let i = 0; i < GRID_SIZE; i++) {
+      if (!revealedTiles.has(i) && !minePositions.has(i)) {
+        const t = getTile(i);
+        if (autoRunning && autoSelectedTiles.includes(i)) {
+          // Show selected safe tiles as gems so all picks are visible
+          t.classList.add('revealed', 'gem');
+          t.innerHTML = gemSVG();
+        } else {
+          t.classList.add('inactive');
+        }
+      }
+    }
+
+    const lost = currentBet;
+    showResult(false, lost);
+    addHistory(false);
+    showGameControls(false);
+    updateUI();
+    updateStats(-lost, false);
+
+    if (autoRunning) {
+      autoOnRoundEnd(false);
+    }
+  };
+
+  if (autoRunning) {
+    revealAll();
+  } else {
+    setTimeout(revealAll, 250);
+  }
+}
+
+// ─── Cashout ──────────────────────────────────────────────────
+function cashout() {
+  if (!gameActive) return;
+  gameActive = false;
+
+  const winnings = currentBet * currentMult;
+  balance += winnings;
+  updateBalanceUI();
+
+  const profit = winnings - currentBet;
+  showResult(true, profit, winnings);
+  addHistory(true);
+  showGameControls(false);
+  updateUI();
+  updateStats(profit, true);
+
+  // Reveal all mines; in auto mode show remaining selected tiles as gems, others inactive
+  for (let i = 0; i < GRID_SIZE; i++) {
+    if (!revealedTiles.has(i)) {
+      const t = getTile(i);
+      if (minePositions.has(i)) {
+        t.classList.add('revealed', 'mine-all');
+        t.innerHTML = mineSVG();
+      } else if (autoRunning && autoSelectedTiles.includes(i)) {
+        // Show unclicked selected tiles as gems so all picks are visible
+        t.classList.add('revealed', 'gem');
+        t.innerHTML = gemSVG();
+      } else {
+        t.classList.add('inactive');
+      }
+    }
+  }
+}
+
+// ─── Random Pick ──────────────────────────────────────────────
+function randomPick() {
+  if (!gameActive) return;
+  const unrevealed = [];
+  for (let i = 0; i < GRID_SIZE; i++) {
+    if (!revealedTiles.has(i)) unrevealed.push(i);
+  }
+  if (unrevealed.length > 0) {
+    const pick = unrevealed[Math.floor(Math.random() * unrevealed.length)];
+    tileClick(pick);
+  }
+}
+
+// ─── Reset ────────────────────────────────────────────────────
+function resetGame() {
+  buildGrid();
+  revealedTiles = new Set();
+  minePositions = new Set();
+  currentBet = 0; currentMult = 1.0; gameActive = false;
+  ///$('resultOverlay').style.display = 'none';
+  $('betAmount').disabled = false;
+  $('minesCount').disabled = false;
+  showGameControls(false);
+  updateUI();
+}
+
+// ─── Show result overlay ──────────────────────────────────────
+function showResult(win, amount, total) {
+  //const overlay = $('resultOverlay');
+  //const text = $('resultText');
+ // const sub = $('resultSub');
+ // overlay.style.display = 'flex';
+  if (win) {
+    //text.className = 'result-text win';
+    //text.textContent = `+$${formatMoney(amount)}`;
+    //sub.textContent = `${currentMult.toFixed(2)}× · Total $${formatMoney(total)}`;
+  } else {
+    //text.className = 'result-text lose';
+   // text.textContent = `💣 BOOM`;
+   //sub.textContent = `-$${formatMoney(amount)}`;
+  }
+}
+
+// ─── History chips ────────────────────────────────────────────
+function addHistory(win) {
+  history.unshift(win);
+  if (history.length > 20) history.pop();
+}
+
+// ─── UI update ────────────────────────────────────────────────
+function updateUI() {
+  const mines = parseInt($('minesCount').value);
+  const maxGems = GRID_SIZE - mines;
+  const gemsFound = revealedTiles.size;
+
+  // Multiplier
+  const mult = gameActive
+    ? calcMultiplier(GRID_SIZE, mines, gemsFound)
+    : currentMult;
+
+  $('multLabel').textContent = `(${mult.toFixed(2)}×)`;
+  $('cashoutMultLabel').textContent = `${mult.toFixed(2)}×`;
+  $('pillMult').textContent = `${mult.toFixed(2)}×`;
+  $('pillGems').textContent = `${gemsFound} / ${maxGems}`;
+  $('pillMines').textContent = `${mines} mines`;
+
+  // Profit
+  const profit = gameActive ? (currentBet * mult) - currentBet : 0;
+  $('profitDisplay').textContent = formatMoney(gameActive ? profit : 0);
+
+  // Gems found
+  $('gemsFoundVal').textContent = gemsFound;
+  $('maxGemsLabel').textContent = maxGems;
+}
+
+function updateMinesInfo() {
+  const mines = parseInt($('minesCount').value);
+  const gems = GRID_SIZE - mines;
+  $('gemCountLabel').textContent = `💎 ${gems} gems`;
+  $('mineCountLabel').textContent = `💣 ${mines} mines`;
+  updateUI();
+}
+
+function showGameControls(active) {
+  $('dropBallBtn').style.display = active ? 'none' : 'block';
+  $('cashoutBtn').style.display = active ? 'block' : 'none';
+  $('randomBtn').style.display = active ? 'block' : 'none';
+  $('gemsFoundSection').style.display = active ? 'block' : 'none';
+}
+
+// ─── Bet controls ────────────────────────────────────────────
+function halveBet() {
+  const v = parseFloat($('betAmount').value) || 0;
+  $('betAmount').value = Math.max(0.01, v / 2).toFixed(2);
+}
+function doubleBet() {
+  const v = parseFloat($('betAmount').value) || 0;
+  $('betAmount').value = Math.min(balance, v * 2).toFixed(2);
+}
+function addFunds() {
+  balance += 1000;
+  updateBalanceUI();
+}
+
+// ─── Info dialogs (simple) ───────────────────────────────────
+function showHelp() {
+  alert('🎮 MINES\n\nClick tiles to reveal gems. Avoid the mines!\nCashout anytime to collect your multiplied bet.\n\nMore gems revealed = higher multiplier!');
+}
+function showStats() {
+  const wins = history.filter(Boolean).length;
+  const losses = history.length - wins;
+  alert(`📊 Stats (last ${history.length} games)\n\n✅ Wins: ${wins}\n❌ Losses: ${losses}`);
+}
+function showHistory() {
+  if (!history.length) { alert('No games played yet!'); return; }
+  alert(`🕐 History (last ${history.length})\n${history.map((w,i) => `${i+1}. ${w ? '✅ Win' : '❌ Loss'}`).join('\n')}`);
+}
+
+// ─── Tab switching ────────────────────────────────────────────
+function switchTab(tab) {
+  $('tabManual').classList.toggle('active', tab === 'manual');
+  $('tabAuto').classList.toggle('active', tab === 'auto');
+  $('manualPanel').classList.toggle('hidden', tab !== 'manual');
+  $('autoPanel').classList.toggle('hidden', tab !== 'auto');
+  $('autoGridControls').style.display = tab === 'auto' ? 'flex' : 'none';
+  if (tab === 'auto' && gameActive) {
+    cashout();
+  }
+  if (tab === 'auto') {
+    // Always reset grid to clean default state
+    gameActive = false;
+    buildGrid();
+    revealedTiles = new Set();
+    minePositions = new Set();
+    currentBet = 0; currentMult = 1.0;
+    showGameControls(false);
+    updateUI();
+    $('minesGrid').classList.add('grid-select-mode');
+    rebuildGridSelectionState();
+  } else {
+    $('minesGrid').classList.remove('grid-select-mode');
+  }
+}
+
+// ─── Tile Selection State ─────────────────────────────────────
+let autoSelectedTiles = [];   // ordered list of tile indices
+
+function exitSelectionMode() {
+  const grid = $('minesGrid');
+  if (grid) grid.classList.remove('grid-select-mode');
+}
+
+function clearTileSelection() {
+  autoSelectedTiles = [];
+  updateSelectionUI();
+  // Reset grid to clean default state
+  buildGrid();
+  $('minesGrid').classList.add('grid-select-mode');
+}
+
+function updateSelectionUI() {
+  $('selectedTileCount').textContent = autoSelectedTiles.length;
+  // Show/hide random cashout row
+  //$('randomCashoutRow').style.display = autoSelectedTiles.length === 0 ? 'flex' : 'none';
+}
+
+function rebuildGridSelectionState() {
+  // Apply/remove auto-selected classes to all tiles based on autoSelectedTiles
+  for (let i = 0; i < GRID_SIZE; i++) {
+    const tile = getTile(i);
+    if (!tile) continue;
+    if (autoSelectedTiles.includes(i)) {
+      const order = autoSelectedTiles.indexOf(i) + 1;
+      tile.classList.add('auto-selected');
+      // Update or add badge
+      let badge = tile.querySelector('.tile-order-badge');
+      if (!badge) {
+        badge = document.createElement('span');
+        badge.className = 'tile-order-badge';
+        tile.appendChild(badge);
+      }
+      badge.textContent = order;
+    } else {
+      tile.classList.remove('auto-selected');
+      const badge = tile.querySelector('.tile-order-badge');
+      if (badge) badge.remove();
+    }
+  }
+}
+
+// ─── Auto Bet State ───────────────────────────────────────────
+let autoRunning = false;
+let autoTimeout = null;
+let autoBetsPlayed = 0;
+let autoSessionProfit = 0;
+let autoBaseBet = 10;
+
+function autoHalveBet() {
+  const v = parseFloat($('autoBetAmount').value) || 0;
+  $('autoBetAmount').value = Math.max(0.01, v / 2).toFixed(2);
+}
+function autoDoubleBet() {
+  const v = parseFloat($('autoBetAmount').value) || 0;
+  $('autoBetAmount').value = Math.min(balance, v * 2).toFixed(2);
+}
+
+function setAutoInputsDisabled(disabled) {
+  ['autoBetAmount','autoMinesCount','autoCashoutGems',
+   'numBetsI','winPct','lossPct','spI','slI'
+  ].forEach(id => { const el = $(id); if (el) el.disabled = disabled; });
+  ['winBtn','lossBtn'].forEach(id => { const el = $(id); if (el) el.disabled = disabled; });
+}
+
+function updateAutoStatus(msg, cls) {
+  const el = $('autoStatus');
+  el.innerHTML = msg;
+  el.style.borderColor = cls === 'win' ? 'rgba(34,197,94,0.4)' : cls === 'loss' ? 'rgba(239,68,68,0.4)' : 'var(--border)';
+}
+
+function toggleWin() {
+  const btn = $('winBtn');
+  const isReset = btn.textContent === 'Reset';
+  btn.textContent = isReset ? 'Increase' : 'Reset';
+  btn.classList.toggle('active', isReset);
+}
+
+function toggleLoss() {
+  const btn = $('lossBtn');
+  const isReset = btn.textContent === 'Reset';
+  btn.textContent = isReset ? 'Increase' : 'Reset';
+  btn.classList.toggle('active', isReset);
+}
+
+function toggleAutoBet() {
+  if (autoRunning) {
+    stopAutoBet('Stopped by user.');
+  } else {
+    startAutoBet();
+  }
+}
+
+function startAutoBet() {
+  const bet = parseFloat($('autoBetAmount').value);
+  if (!bet || bet <= 0) { updateAutoStatus('⚠️ Enter a valid bet amount.'); return; }
+  if (bet > balance) { updateAutoStatus('<span class="danger">⚠️ Insufficient balance!</span>'); return; }
+
+  autoRunning = true;
+  autoBetsPlayed = 0;
+  autoSessionProfit = 0;
+  autoBaseBet = bet;
+  $('autoStartBtn').textContent = 'Stop Auto Bet';
+  $('autoStartBtn').classList.replace('btn-green', 'btn-stop');
+  setAutoInputsDisabled(true);
+  $('btnClearTiles').disabled = true;
+  $('minesGrid').classList.add('auto-running');
+  $('minesGrid').classList.remove('grid-select-mode');
+  exitSelectionMode();
+  runNextAutoBet();
+}
+
+function stopAutoBet(reason) {
+  autoRunning = false;
+  if (autoTimeout) clearTimeout(autoTimeout);
+  autoTimeout = null;
+  if (gameActive) cashout();
+  $('autoStartBtn').textContent = 'Start Auto Bet';
+  $('autoStartBtn').classList.replace('btn-stop', 'btn-green');
+  setAutoInputsDisabled(false);
+  $('btnClearTiles').disabled = false;
+  $('minesGrid').classList.remove('auto-running');
+  $('minesGrid').classList.add('grid-select-mode');
+  rebuildGridSelectionState();
+  const profitColor = autoSessionProfit >= 0 ? 'highlight' : 'danger';
+  updateAutoStatus(`${reason}<br>Bets: <span class="highlight">${autoBetsPlayed}</span> · Session P/L: <span class="${profitColor}">${autoSessionProfit >= 0 ? '+' : ''}$${formatMoney(autoSessionProfit)}</span>`);
+}
+
+function runNextAutoBet() {
+  if (!autoRunning) return;
+
+  const numBets  = parseInt($('numBetsI').value) || 0;
+  if (numBets > 0 && autoBetsPlayed >= numBets) {
+    stopAutoBet(`✅ Completed <span class="highlight">${numBets}</span> bets.`); return;
+  }
+
+  const stopProfit = parseFloat($('spI').value) || 0;
+  const stopLoss   = parseFloat($('slI').value)   || 0;
+  if (stopProfit > 0 && autoSessionProfit >= stopProfit) {
+    stopAutoBet(`🎯 Stop on profit reached: <span class="highlight">+$${formatMoney(autoSessionProfit)}</span>`); return;
+  }
+  if (stopLoss > 0 && autoSessionProfit <= -stopLoss) {
+    stopAutoBet(`🛑 Stop on loss reached: <span class="danger">-$${formatMoney(Math.abs(autoSessionProfit))}</span>`); return;
+  }
+
+  const bet = parseFloat($('autoBetAmount').value);
+  if (!bet || bet <= 0 || bet > balance) {
+    stopAutoBet(bet > balance ? '<span class="danger">🛑 Insufficient balance.</span>' : '⚠️ Invalid bet.'); return;
+  }
+
+  updateAutoStatus(`▶ Bet #<span class="highlight">${autoBetsPlayed + 1}</span> · $${formatMoney(bet)} · Session: <span class="${autoSessionProfit >= 0 ? 'highlight':'danger'}">${autoSessionProfit >= 0 ? '+':''}$${formatMoney(autoSessionProfit)}</span>`);
+
+  // Override minesCount for the manual game engine
+  $('minesCount').value = $('autoMinesCount').value;
+  $('betAmount').value = bet.toFixed(2);
+  updateMinesInfo();
+  startGame();
+
+  // Re-apply selection highlights (startGame → buildGrid clears them)
+  rebuildGridSelectionState();
+
+  // Auto-click tiles after short delay
+  autoPlayRound();
+}
+
+function autoPlayRound() {
+  if (!autoRunning || !gameActive) return;
+  autoRoundEndFired = false;
+
+  const usingSelected = autoSelectedTiles.length > 0;
+  const targetGems = usingSelected
+    ? autoSelectedTiles.length
+    : 0;
+
+  let selectedQueue = usingSelected ? [...autoSelectedTiles] : null;
+  let queueIndex = 0;
+
+  function clickNext() {
+    if (!autoRunning) return;
+    if (!gameActive) return;
+
+    if (revealedTiles.size >= targetGems) {
+      const winnings = currentBet * currentMult;
+      const profit = winnings - currentBet;
+      cashout();
+      autoOnRoundEnd(true, profit);
+      return;
+    }
+
+    let pickIndex;
+    if (selectedQueue) {
+      if (queueIndex >= selectedQueue.length) {
+        const winnings = currentBet * currentMult;
+        const profit = winnings - currentBet;
+        cashout();
+        autoOnRoundEnd(true, profit);
+        return;
+      }
+      pickIndex = selectedQueue[queueIndex++];
+      while (revealedTiles.has(pickIndex) && queueIndex < selectedQueue.length) {
+        pickIndex = selectedQueue[queueIndex++];
+      }
+      if (revealedTiles.has(pickIndex)) {
+        const winnings = currentBet * currentMult;
+        const profit = winnings - currentBet;
+        cashout();
+        autoOnRoundEnd(true, profit);
+        return;
+      }
+    } else {
+      const unrevealed = [];
+      for (let i = 0; i < GRID_SIZE; i++) {
+        if (!revealedTiles.has(i)) unrevealed.push(i);
+      }
+      if (!unrevealed.length) { autoOnRoundEnd(false); return; }
+      pickIndex = unrevealed[Math.floor(Math.random() * unrevealed.length)];
+    }
+
+    tileClick(pickIndex);
+
+    // If game ended (mine hit), autoOnRoundEnd is called by gameOver
+    if (!gameActive) return;
+
+    // Continue instantly
+    clickNext();
+  }
+
+  clickNext();
+}
+
+let autoRoundEndFired = false;
+
+function autoOnRoundEnd(won, profit) {
+  if (!autoRunning) return;
+  if (autoRoundEndFired) return;
+  autoRoundEndFired = true;
+  autoBetsPlayed++;
+
+  const roundBet = parseFloat($('autoBetAmount').value);
+  const roundProfit = won ? profit : -roundBet;
+  autoSessionProfit += roundProfit;
+
+  // Adjust bet for next round
+  const action = won ? ($('winBtn').textContent === 'Reset' ? 'reset' : 'increase')
+                     : ($('lossBtn').textContent === 'Reset' ? 'reset' : 'increase');
+  const pct    = won ? parseFloat($('winPct').value) || 0 : parseFloat($('lossPct').value) || 0;
+
+  let nextBet;
+  if (action === 'reset') {
+    nextBet = autoBaseBet;
+  } else {
+    nextBet = roundBet * (1 + pct / 100);
+  }
+  nextBet = Math.max(0.01, parseFloat(nextBet.toFixed(2)));
+  $('autoBetAmount').value = nextBet.toFixed(2);
+
+  // Check stop conditions after round
+  const stopProfit = parseFloat($('spI').value) || 0;
+  const stopLoss   = parseFloat($('slI').value) || 0;
+  if (stopProfit > 0 && autoSessionProfit >= stopProfit) {
+    stopAutoBet(`🎯 Stop on profit reached: <span class="highlight">+$${formatMoney(autoSessionProfit)}</span>`); return;
+  }
+  if (stopLoss > 0 && autoSessionProfit <= -stopLoss) {
+    stopAutoBet(`🛑 Stop on loss reached: <span class="danger">-$${formatMoney(Math.abs(autoSessionProfit))}</span>`); return;
+  }
+
+  autoTimeout = setTimeout(runNextAutoBet, 200);
+}
+
+/* ── LIVE STATS ──────────────────────────────────────────────────────── */
+function onChartMouseLeave() { $('chartHoverValue').textContent = ''; }
+
+function initChart() {
+  const canvas = document.getElementById('profitChart');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+
+  if (profitChart) {
+    profitChart.destroy();
+    profitChart = null;
+  }
+
+  profitChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: Array(profitHistory.length).fill(''),
+      datasets: [{
+        label: 'Profit',
+        data: [...profitHistory],
+        backgroundColor: (context) => {
+          const chart = context.chart;
+          const { ctx, chartArea, scales } = chart;
+          if (!chartArea || !scales.y) return 'transparent';
+          const zeroY = scales.y.getPixelForValue(0);
+          const top    = chartArea.top;
+          const bottom = chartArea.bottom;
+          const gradient = ctx.createLinearGradient(0, top, 0, bottom);
+          const zeroRatio = Math.max(0, Math.min(1, (zeroY - top) / (bottom - top)));
+          if (zeroRatio <= 0) {
+            gradient.addColorStop(0, LOSS_COLOR_FILL);
+            gradient.addColorStop(1, LOSS_COLOR_FILL);
+          } else if (zeroRatio >= 1) {
+            gradient.addColorStop(0, WIN_COLOR_FILL);
+            gradient.addColorStop(1, WIN_COLOR_FILL);
+          } else {
+            gradient.addColorStop(0, WIN_COLOR_FILL);
+            gradient.addColorStop(zeroRatio, WIN_COLOR_FILL);
+            gradient.addColorStop(zeroRatio, LOSS_COLOR_FILL);
+            gradient.addColorStop(1, LOSS_COLOR_FILL);
+          }
+          return gradient;
+        },
+        fill: 'origin',
+        tension: 0.4,
+        segment: {
+          borderColor: (ctx) => {
+            const y0 = ctx.p0.parsed.y;
+            const y1 = ctx.p1.parsed.y;
+            if (y1 === 0) return y0 < 0 ? LOSS_COLOR : WIN_COLOR;
+            return y1 < 0 ? LOSS_COLOR : WIN_COLOR;
+          },
+        },
+        pointRadius: 0,
+        pointHoverRadius: 5,
+        pointHoverBackgroundColor: POINT_HOVER_COLOR,
+        pointHoverBorderColor: POINT_HOVER_COLOR,
+        borderWidth: 2,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      interaction: {
+        intersect: false,
+        mode: 'index',
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: { enabled: false },
+      },
+      scales: {
+        x: {
+          border: { display: false },
+          grid: { display: false },
+          ticks: { display: false },
+        },
+        y: {
+          border: { display: false },
+          grid: {
+            color: (ctx) => ctx.tick.value === 0 ? X_AXIS_COLOR : undefined,
+            lineWidth: 2,
+          },
+          ticks: { display: false },
+          grace: '1%',
+        },
+      },
+      onHover: (event, elements) => {
+        const hoverEl = $('chartHoverValue');
+        if (elements.length) {
+          const selectedPointIndex = elements[0].index;
+          const value = profitHistory[selectedPointIndex];
+          hoverEl.textContent = (value >= 0 ? '+' : '') + value.toFixed(2);
+          hoverEl.className = `chart-hover-value ${value >= 0 ? 'pos' : 'neg'}`;
+        } else {
+          hoverEl.textContent = '';
+        }
+      },
+    },
+  });
+
+  canvas.removeEventListener('mouseleave', onChartMouseLeave);
+  canvas.addEventListener('mouseleave', onChartMouseLeave);
+}
+
+function updateStats(profit, won) {
+  totalProfit += profit;
+  if (profit > 0) winCount++; else if (profit < 0) lossCount++;
+  profitHistory.push(totalProfit);
+  if (profitHistory.length > 50) profitHistory.shift();
+
+  const profitEl = $('liveProfitVal'), winsEl = $('liveWins'), lossesEl = $('liveLosses');
+  if (profitEl) {
+    profitEl.textContent = (totalProfit >= 0 ? '$' : '-$') + formatMoney(Math.abs(totalProfit));
+    profitEl.classList.toggle('pos', totalProfit >= 0.01);
+    profitEl.classList.toggle('neg', totalProfit <= -0.01);
+  }
+  if (winsEl)   winsEl.textContent   = winCount;
+  if (lossesEl) lossesEl.textContent = lossCount;
+
+  if ($('liveStats').classList.contains('hidden')) return;
+
+  if (profitChart) {
+    try {
+      profitChart.data.labels = Array(profitHistory.length).fill('');
+      profitChart.data.datasets[0].data = [...profitHistory];
+      profitChart.update('none');
+    } catch(e) {
+      initChart();
+    }
+  } else {
+    initChart();
+  }
+}
+
+function resetLiveStats() {
+  totalProfit = 0;
+  winCount = 0;
+  lossCount = 0;
+  profitHistory = [];
+
+  const profitEl = $('liveProfitVal');
+  const winsEl   = $('liveWins');
+  const lossesEl = $('liveLosses');
+  const hoverEl  = $('chartHoverValue');
+
+  if (profitEl) { profitEl.textContent = '$0.00'; profitEl.classList.remove('pos','neg'); }
+  if (winsEl)   winsEl.textContent   = '0';
+  if (lossesEl) lossesEl.textContent = '0';
+  if (hoverEl)  hoverEl.textContent  = '';
+
+  if (profitChart) {
+    profitChart.data.labels = [];
+    profitChart.data.datasets[0].data = [];
+    profitChart.update('none');
+  }
+}
+
+function toggleStats() {
+  const panel = $('liveStats'), btn = $('statsToggleBtn');
+  const isHidden = panel.classList.contains('hidden');
+  if (isHidden) {
+    panel.classList.remove('hidden');
+    btn.textContent = 'Hide Live Stats';
+    if (!panel.style.left) {
+      const rect = panel.getBoundingClientRect();
+      panel.style.left = (window.innerWidth - rect.width - 20) + 'px';
+      panel.style.top  = rect.top + 'px';
+      panel.style.right = 'auto';
+    }
+    initChart();
+  } else {
+    panel.classList.add('hidden');
+    btn.textContent = 'Show Live Stats';
+  }
+}
+
+function initStatsDrag() {
+  const panel = $('liveStats'), header = panel ? panel.querySelector('.stats-header') : null;
+  if (!panel || !header) return;
+  header.addEventListener('mousedown', e => {
+    if (panel.classList.contains('hidden')) return;
+    statsDragActive = true;
+    const rect = panel.getBoundingClientRect();
+    panel.style.left = rect.left + 'px'; panel.style.top = rect.top + 'px'; panel.style.right = 'auto';
+    statsDragOffsetX = e.clientX - rect.left; statsDragOffsetY = e.clientY - rect.top;
+    document.addEventListener('mousemove', onStatsDragMove);
+    document.addEventListener('mouseup',   onStatsDragEnd);
+  });
+}
+function onStatsDragMove(e) {
+  if (!statsDragActive) return;
+  const panel = $('liveStats'), margin = 8;
+  let x = e.clientX - statsDragOffsetX, y = e.clientY - statsDragOffsetY;
+  const rect = panel.getBoundingClientRect();
+  x = Math.max(margin, Math.min(window.innerWidth  - rect.width  - margin, x));
+  y = Math.max(margin, Math.min(window.innerHeight - rect.height - margin, y));
+  panel.style.left = x + 'px'; panel.style.top = y + 'px';
+}
+function onStatsDragEnd() {
+  statsDragActive = false;
+  document.removeEventListener('mousemove', onStatsDragMove);
+  document.removeEventListener('mouseup',   onStatsDragEnd);
+}
+
+// ─── Init ─────────────────────────────────────────────────────
+buildGrid();
+updateMinesInfo();
+updateBalanceUI();
+updateSelectionUI();
+initStatsDrag();
+</script>
+
+</body>
+</html>

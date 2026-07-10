@@ -1,0 +1,1071 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>Limbo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #111827;
+      --surface: #1e293b;
+      --surface2: #0f172a;
+      --surface3: #334155;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #64748b;
+      --accent: #22c55e;
+      --accent-hover: #4ade80;
+      --red: #ef4444;
+      --blue: #2563eb;
+      --blue-hover: #3b82f6;
+      --green: #22c55e;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Space Grotesk', sans-serif;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* NAV */
+    nav {
+      position: sticky; top: 0; z-index: 10;
+      background: #374151;
+      padding: 0 1.25rem;
+      box-shadow: 0 4px 20px rgba(0,0,0,.4);
+    }
+    .nav-inner {
+      max-width: 80rem; margin: 0 auto;
+      height: 3.5rem; display: flex; align-items: center; justify-content: center;
+      position: relative;
+    }
+    .nav-brand { font-size: 1.25rem; font-weight: 700; letter-spacing: -.02em; color: var(--text); }
+    .balance-box {
+      display: flex; gap: .5rem; align-items: center;
+      background: var(--surface2); border-radius: .375rem;
+      padding: .5rem .75rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: .9rem; font-weight: 700; color: var(--text);
+    }
+    .balance-box span.label { color: #6b7280; }
+    .btn-add {
+      background: var(--blue); color: #fff; border: none; cursor: pointer;
+      padding: .5rem 1rem; border-radius: .375rem; font-size: .875rem; font-weight: 600;
+      font-family: inherit; transition: background .15s;
+    }
+    .btn-add:hover { background: var(--blue-hover); }
+
+    /* MAIN LAYOUT */
+    .main { flex: 1; padding: 1.25rem; }
+    .game-wrap {
+      max-width: 80rem; margin: 0 auto;
+      display: flex; flex-direction: column; gap: 0;
+      border-radius: .5rem; overflow: hidden;
+      box-shadow: 0 20px 60px rgba(0,0,0,.5);
+    }
+    @media (min-width: 1024px) { .game-wrap { flex-direction: row; } }
+
+    /* SIDEBAR */
+    .sidebar {
+      background: #334155;
+      padding: .75rem; display: flex; flex-direction: column; gap: 1.25rem;
+      width: 100%;
+    }
+    @media (min-width: 1024px) { .sidebar { max-width: 20rem; } }
+
+    .tab-group {
+      display: flex; background: var(--surface2); border-radius: 9999px; padding: .25rem;
+    }
+    .tab-btn {
+      flex: 1; border: none; cursor: pointer; border-radius: 9999px;
+      padding: .5rem; font-size: .875rem; font-weight: 500; color: var(--text);
+      background: transparent; transition: background .2s; font-family: inherit;
+    }
+    .tab-btn.active { background: #475569; }
+
+    .field label {
+      display: block; font-size: .875rem; font-weight: 500; color: #cbd5e1; margin-bottom: .375rem;
+    }
+    .input-row { display: flex; }
+    .input-wrap { position: relative; flex: 1; }
+    .input-wrap .prefix {
+      position: absolute; left: .75rem; top: 50%; transform: translateY(-50%);
+      color: #64748b; pointer-events: none; font-size: .875rem;
+    }
+    input[type="number"], input[type="text"] {
+      width: 100%; background: var(--surface2); border: 2px solid var(--border);
+      color: var(--text); padding: .5rem .5rem .5rem 1.75rem;
+      font-size: .875rem; font-family: 'JetBrains Mono', monospace;
+      border-radius: .375rem 0 0 .375rem; outline: none; transition: border-color .15s;
+      -moz-appearance: textfield;
+    }
+    input[type="number"]::-webkit-outer-spin-button,
+    input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+    input[type="number"]:focus, input[type="number"]:hover { border-color: #64748b; }
+    .half-btn, .double-btn {
+      background: #475569; border: none; color: var(--text); cursor: pointer;
+      padding: 0 .875rem; font-weight: 700; font-family: inherit; font-size: .8rem;
+      transition: background .15s;
+    }
+    .half-btn:hover, .double-btn:hover { background: #64748b; }
+    .double-btn { border-radius: 0 .375rem .375rem 0; position: relative; }
+    .double-btn::before {
+      content: ''; position: absolute; left: 0; top: 25%; height: 50%; width: 2px;
+      background: var(--surface2);
+    }
+
+    .bet-btn {
+      background: var(--green); border: none; border-radius: .375rem;
+      color: #0f172a; font-size: 1rem; font-weight: 700; padding: .75rem;
+      cursor: pointer; font-family: inherit; transition: background .15s;
+      width: 100%;
+    }
+    .bet-btn:hover:not(:disabled) { background: #4ade80; }
+    .bet-btn:active:not(:disabled) { background: #16a34a; }
+    .bet-btn:disabled { background: #525252; color: #a3a3a3; cursor: not-allowed; }
+
+    .info-row {
+      display: flex; gap: 1rem; padding-top: 1.25rem; border-top: 1px solid #475569; margin-top: auto;
+    }
+    .info-tile { flex: 1; }
+    .info-tile .tile-label { font-size: .7rem; color: var(--muted); margin-bottom: .2rem; }
+    .info-tile .tile-val {
+      font-family: 'JetBrains Mono', monospace; font-size: .9rem; font-weight: 700;
+    }
+    .tile-val.green { color: var(--green); }
+    .tile-val.red { color: var(--red); }
+
+    /* GAME AREA */
+    .game-area {
+      flex: 1; background: #111827; display: flex; flex-direction: column;
+      position: relative; min-height: 400px;
+    }
+
+    /* HISTORY BADGES */
+    .history-row {
+      display: flex; align-items: center; gap: .375rem;
+      padding: .75rem 1rem; min-height: 2.75rem; overflow: hidden;
+      flex-wrap: nowrap; direction: rtl;
+    }
+    .hist-badge {
+      direction: ltr; flex-shrink: 0;
+      border-radius: 9999px; padding: .2rem .6rem;
+      font-size: .75rem; font-weight: 700; font-family: 'JetBrains Mono', monospace;
+      opacity: 0; transform: translateX(20px);
+      animation: slideInBadge .3s ease forwards;
+    }
+    @keyframes slideInBadge {
+      to { opacity: 1; transform: translateX(0); }
+    }
+    .hist-badge.win  { background: rgba(34,197,94,.18); color: #4ade80; border: 1px solid rgba(34,197,94,.35); }
+    .hist-badge.loss { background: rgba(239,68,68,.18); color: #f87171; border: 1px solid rgba(239,68,68,.35); }
+
+    /* CENTER MULTIPLIER */
+    .multiplier-stage {
+      flex: 1; display: flex; align-items: center; justify-content: center;
+      position: relative; overflow: hidden;
+    }
+    .multiplier-bg {
+      position: absolute; inset: 0;
+      background: radial-gradient(ellipse 60% 50% at 50% 50%, rgba(34,197,94,.04) 0%, transparent 70%);
+      transition: background 0.4s ease;
+      pointer-events: none;
+    }
+    .multiplier-bg.loss-bg {
+      background: radial-gradient(ellipse 60% 50% at 50% 50%, rgba(239,68,68,.06) 0%, transparent 70%);
+    }
+    .multiplier-bg.idle-bg {
+      background: radial-gradient(ellipse 60% 50% at 50% 50%, rgba(100,116,139,.04) 0%, transparent 70%);
+    }
+
+    #multiplierDisplay {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: clamp(3.5rem, 10vw, 7rem);
+      font-weight: 700;
+      color: #475569;
+      user-select: none;
+      transition: color .1s;
+      position: relative; z-index: 1;
+      text-shadow: 0 0 80px currentColor;
+      will-change: transform, opacity;
+    }
+    #multiplierDisplay.rolling {
+      animation: rollAnim .08s ease infinite alternate;
+    }
+    #multiplierDisplay.win-flash {
+      animation: winFlash .5s ease forwards;
+    }
+    #multiplierDisplay.loss-flash {
+      animation: lossFlash .5s ease forwards;
+    }
+    @keyframes rollAnim {
+      from { transform: scale(.97); opacity: .8; }
+      to   { transform: scale(1.03); opacity: 1; }
+    }
+    @keyframes winFlash {
+      0%   { transform: scale(1); }
+      30%  { transform: scale(1.12); }
+      60%  { transform: scale(.97); }
+      100% { transform: scale(1); }
+    }
+    @keyframes lossFlash {
+      0%   { transform: scale(1) rotate(0deg); }
+      25%  { transform: scale(.96) rotate(-1deg); }
+      75%  { transform: scale(.96) rotate(1deg); }
+      100% { transform: scale(1) rotate(0deg); }
+    }
+
+    /* BOTTOM CONTROLS */
+    .bottom-controls {
+      display: flex; gap: 1rem; padding: 1rem; border-top: 1px solid #1e293b;
+    }
+    .bottom-field { flex: 1; }
+    .bottom-field label {
+      display: block; font-size: .75rem; color: var(--muted); margin-bottom: .375rem; font-weight: 500;
+    }
+    .bottom-input-wrap { position: relative; }
+    .bottom-input {
+      width: 100%; background: #0f172a; border: 1.5px solid #1e293b;
+      color: var(--text); padding: .625rem .75rem;
+      font-size: .875rem; font-family: 'JetBrains Mono', monospace;
+      border-radius: .375rem; outline: none; transition: border-color .15s;
+      -moz-appearance: textfield;
+    }
+    .bottom-input::-webkit-outer-spin-button,
+    .bottom-input::-webkit-inner-spin-button { -webkit-appearance: none; }
+    .bottom-input:focus { border-color: #334155; }
+    .bottom-suffix {
+      position: absolute; right: .75rem; top: 50%; transform: translateY(-50%);
+      color: var(--muted); font-size: .8rem; pointer-events: none;
+    }
+    .clear-btn {
+      position: absolute; right: 1.75rem; top: 50%; transform: translateY(-50%);
+      background: none; border: none; color: var(--muted); cursor: pointer;
+      font-size: .9rem; line-height: 1; padding: .1rem .25rem;
+      transition: color .15s;
+    }
+    .clear-btn:hover { color: var(--text); }
+
+    /* ON WIN / LOSS inputs */
+    .mode-select {
+      flex: 1; background: var(--surface2); border: 2px solid var(--border);
+      color: var(--text); padding: .4rem .35rem;
+      font-size: .75rem; font-family: inherit; font-weight: 600;
+      border-radius: .375rem 0 0 .375rem; outline: none; cursor: pointer;
+      transition: border-color .15s; min-width: 0;
+    }
+    .mode-select:focus { border-color: #64748b; }
+    .mult-input {
+      width: 4rem; background: var(--surface2); border: 2px solid var(--border);
+      border-left: none; color: var(--text); padding: .4rem .35rem;
+      font-size: .75rem; font-family: 'JetBrains Mono', monospace;
+      border-radius: 0 .375rem .375rem 0; outline: none;
+      transition: border-color .15s, opacity .15s;
+      -moz-appearance: textfield;
+    }
+    .mult-input::-webkit-outer-spin-button,
+    .mult-input::-webkit-inner-spin-button { -webkit-appearance: none; }
+    .mult-input:disabled { opacity: .35; cursor: not-allowed; }
+    .mult-input:not(:disabled):focus { border-color: #64748b; }
+
+    /* AUTO PANEL */
+    #autoPanel { display: none; flex-direction: column; gap: .75rem; }
+    #autoPanel.active { display: flex; }
+
+    /* ── AUTO EXTRA (dice-style) ─────────────────────────────────────── */
+    .auto-extra { display: none; flex-direction: column; gap: 12px; }
+    .sub-label { font-size: .8rem; font-weight: 500; color: #cbd5e1; margin-bottom: 2px; }
+    .on-row { display: flex; align-items: center; gap: 6px; }
+    .on-row span { font-size: .75rem; color: #94a3b8; white-space: nowrap; }
+    .reset-sm { background: #475569; color: #fff; border: none; border-radius: 4px; padding: 5px 10px; font-size: .75rem; cursor: pointer; }
+    .reset-sm:hover { background: #64748b; }
+    .reset-sm.increase { background: #1e40af; }
+    .reset-sm.increase:hover { background: #2563eb; }
+    .pct-inp { flex: 1; background: #0f172a; border: 2px solid #475569; border-radius: .375rem; padding: 5px 22px 5px 8px; font-size: .8rem; color: #fff; outline: none; min-width: 0; -moz-appearance: textfield; }
+    .pct-inp:hover, .pct-inp:focus { border-color: #64748b; }
+    .pct-inp::-webkit-outer-spin-button, .pct-inp::-webkit-inner-spin-button { -webkit-appearance: none; }
+    .pct-unit { font-size: .75rem; color: #64748b; margin-left: -18px; user-select: none; }
+    .text-inp { width: 100%; background: #0f172a; border: 2px solid #475569; border-radius: 6px; padding: 8px 12px; font-size: .85rem; color: #fff; outline: none; transition: border-color .15s; font-family: 'JetBrains Mono', monospace; -moz-appearance: textfield; }
+    .text-inp:hover, .text-inp:focus { border-color: #64748b; }
+    .text-inp::-webkit-outer-spin-button, .text-inp::-webkit-inner-spin-button { -webkit-appearance: none; }
+    .auto-progress {
+      background: #0f172a; border-radius: .375rem;
+      padding: .6rem .75rem; font-size: .82rem; color: #94a3b8;
+      display: none; gap: .5rem; align-items: center; flex-wrap: wrap;
+    }
+    .auto-progress.visible { display: flex; }
+    .auto-progress .prog-val { font-weight: 700; font-variant-numeric: tabular-nums; color: #f1f5f9; }
+    .auto-progress .prog-win { color: #4ade80; }
+    .auto-progress .prog-loss { color: #f87171; }
+    .progress-bar-wrap { width: 100%; height: 5px; background: #1e293b; border-radius: 9999px; overflow: hidden; }
+    .progress-bar-fill { height: 100%; background: #22c55e; border-radius: 9999px; transition: width .15s linear; width: 0%; }
+    .stop-btn {
+      background: #ef4444; color: #fff; padding: .75rem; border-radius: .375rem;
+      font-weight: 700; font-size: 1rem; transition: background .15s;
+      cursor: pointer; font-family: inherit; width: 100%; border: none;
+    }
+    .stop-btn:hover { background: #f87171; }
+    .stop-btn:active { background: #dc2626; }
+
+    /* ── LIVE STATS PANEL ─────────────────────────────────────────────── */
+    .stats-toggle-row { margin-top: 8px; }
+    .stats-toggle-btn { width: 100%; background: #0f172a; border: 1px solid #4b5563; color: #e5e7eb; border-radius: 6px; padding: 7px 10px; font-size: .78rem; font-weight: 500; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; font-family: inherit; }
+    .stats-toggle-btn:hover { background: #111827; border-color: #6b7280; }
+    .stats-panel { position: fixed; right: 20px; top: 84px; width: 300px; background: #0f172a; border-radius: 10px; border: 1px solid #1e293b; box-shadow: 0 18px 50px rgba(0,0,0,.7); padding: 16px; z-index: 20; display: flex; flex-direction: column; gap: 12px; }
+    .stats-panel.hidden { display: none; }
+    .stats-header { display: flex; align-items: center; justify-content: space-between; cursor: move; -webkit-user-select: none; user-select: none; }
+    .stats-title { font-size: .9rem; font-weight: 600; color: #e5e7eb; display: flex; align-items: center; gap: 6px; }
+    .stats-title::before { content: ''; width: 12px; height: 12px; border-radius: 999px; background: linear-gradient(135deg,#22c55e,#16a34a); box-shadow: 0 0 12px rgba(34,197,94,.7); }
+    .stats-refresh { background: transparent; border: none; color: #9ca3af; font-size: .9rem; padding: 4px; border-radius: 4px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+    .stats-refresh:hover { background: #1e293b; color: #e5e7eb; }
+    .stats-body { display: flex; flex-direction: column; gap: 12px; }
+    .stats-summary { display: flex; gap: 12px; align-items: flex-end; }
+    .stats-item { flex: 1; }
+    .stats-item.small { flex: .7; }
+    .stats-label { font-size: .7rem; color: #9ca3af; margin-bottom: 2px; font-weight: 500; }
+    .stats-profit { font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; color: #f1f5f9; }
+    .stats-profit.pos { color: #4ade80; }
+    .stats-profit.neg { color: #f87171; }
+    .stats-val { font-size: .9rem; font-weight: 600; font-variant-numeric: tabular-nums; color: #f1f5f9; }
+    #liveWins { color: #4ade80; }
+    #liveLosses { color: #f87171; }
+    .chart-container { position: relative; background: #0f172a; border-radius: 8px; padding: 12px 8px 8px 8px; margin-top: 4px; }
+    .chart-title { font-size: .8rem; font-weight: 500; color: #94a3b8; margin-bottom: 8px; }
+    .chart-hover-value { position: absolute; top: 12px; right: 12px; font-size: .9rem; font-weight: 600; font-variant-numeric: tabular-nums; z-index: 10; }
+    .chart-hover-value.pos { color: #4ade80; }
+    .chart-hover-value.neg { color: #f87171; }
+    .chart-wrapper { height: 120px; width: 100%; }
+
+    /* FOOTER */
+    footer {
+      padding: 4rem 1.25rem 1rem;
+    }
+    .footer-inner { max-width: 40rem; margin: 0 auto; }
+    .footer-line { height: 1px; background: #1e293b; margin-bottom: .5rem; }
+    .footer-row { display: flex; align-items: center; justify-content: space-between; padding: .5rem; }
+    .footer-row p { font-size: .875rem; color: #64748b; }
+    .footer-row a { color: #0891b2; text-decoration: none; transition: color .15s; }
+    .footer-row a:hover { color: #06b6d4; }
+
+    /* TOAST */
+    #toast {
+      position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%) translateY(4rem);
+      background: #1e293b; border: 1px solid #334155; border-radius: .5rem;
+      padding: .625rem 1.25rem; font-size: .875rem; font-weight: 600;
+      box-shadow: 0 10px 40px rgba(0,0,0,.5); z-index: 50;
+      opacity: 0; transition: transform .3s ease, opacity .3s ease;
+      pointer-events: none;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+    #toast.win-toast  { border-color: rgba(34,197,94,.5); color: #4ade80; }
+    #toast.loss-toast { border-color: rgba(239,68,68,.5); color: #f87171; }
+  </style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-inner">
+    <span class="nav-brand" style="position:absolute;left:1.25rem;">LIMBO</span>
+    <div style="display:flex;align-items:center;gap:.75rem;">
+      <div class="balance-box">
+        <span class="label">$</span>
+        <span id="balanceDisplay">1,000.00</span>
+      </div>
+      <button class="btn-add" onclick="addFunds()">Add $500</button>
+    </div>
+  </div>
+</nav>
+
+<!-- MAIN -->
+<div class="main">
+  <div class="game-wrap">
+
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+      <div class="tab-group">
+        <button class="tab-btn active" id="tabManual" onclick="switchTab('manual')">Manual</button>
+        <button class="tab-btn" id="tabAuto" onclick="switchTab('auto')">Auto</button>
+      </div>
+
+      <div class="field">
+        <label for="betAmount">Bet Amount</label>
+        <div class="input-row">
+          <div class="input-wrap">
+            <span class="prefix">$</span>
+            <input type="number" id="betAmount" min="0.01" step="0.01" value="10.00" placeholder="0.00">
+          </div>
+          <button class="half-btn" onclick="halveBet()">½</button>
+          <button class="double-btn" onclick="doubleBet()">2×</button>
+        </div>
+      </div>
+
+      <!-- MANUAL PANEL -->
+      <div id="manualPanel">
+        <button class="bet-btn" id="betBtn" onclick="placeBet()">Bet</button>
+      </div>
+
+      <!-- AUTO PANEL -->
+      <div id="autoPanel">
+
+        <div class="auto-extra" id="autoEx">
+          <div>
+            <span class="sub-label">Number of Bets <span style="color:var(--muted);font-size:.75rem;">(0 = ∞)</span></span>
+            <input class="text-inp" id="numBets" type="number" min="0" value="0" placeholder="0 = ∞">
+          </div>
+          <div>
+            <div class="sub-label">On Win</div>
+            <div class="on-row">
+              <button class="reset-sm" id="winBtn" onclick="toggleWin()">Reset</button>
+              <span>Increase by:</span>
+              <input class="pct-inp" id="onWinPct" type="number" min="0" value="0">
+              <span class="pct-unit">%</span>
+            </div>
+          </div>
+          <div>
+            <div class="sub-label">On Loss</div>
+            <div class="on-row">
+              <button class="reset-sm" id="lossBtn" onclick="toggleLoss()">Reset</button>
+              <span>Increase by:</span>
+              <input class="pct-inp" id="onLossPct" type="number" min="0" value="0">
+              <span class="pct-unit">%</span>
+            </div>
+          </div>
+          <div>
+            <span class="sub-label">Stop on Profit <span style="color:#4ade80;float:right">$<span id="spl">0.00</span></span></span>
+            <input class="text-inp" id="spI" type="number" min="0" value="0" oninput="document.getElementById('spl').textContent=(parseFloat(this.value)||0).toFixed(2)">
+          </div>
+          <div>
+            <span class="sub-label">Stop on Loss <span style="color:#f87171;float:right">$<span id="sll">0.00</span></span></span>
+            <input class="text-inp" id="slI" type="number" min="0" value="0" oninput="document.getElementById('sll').textContent=(parseFloat(this.value)||0).toFixed(2)">
+          </div>
+        </div>
+
+        <!-- Progress -->
+        <div class="auto-progress" id="autoProgress">
+          <div style="width:100%;display:flex;justify-content:space-between;align-items:center;">
+            <span>Bet <span class="prog-val" id="progCurrent">0</span> / <span class="prog-val" id="progTotal">0</span></span>
+            <span><span class="prog-win" id="progWins">0W</span> &nbsp;<span class="prog-loss" id="progLosses">0L</span></span>
+          </div>
+          <div class="progress-bar-wrap" style="width:100%">
+            <div class="progress-bar-fill" id="progressBarFill"></div>
+          </div>
+        </div>
+
+        <button class="bet-btn" id="autoBtn" onclick="startAuto()">Start Auto</button>
+        <button class="stop-btn" id="stopAutoBtn" onclick="stopAuto()" style="display:none;">Stop Auto</button>
+      </div>
+
+      <div style="margin-top: auto;">
+        <div class="stats-toggle-row">
+          <button class="stats-toggle-btn" id="statsToggleBtn" onclick="toggleStats()">Show Live Stats</button>
+        </div>
+        <div class="info-row">
+          <div class="info-tile">
+            <div class="tile-label">Profit on Win</div>
+            <div class="tile-val green" id="profitDisplay">$0.00</div>
+          </div>
+          <div class="info-tile" style="text-align:right;">
+            <div class="tile-label">Win Streak</div>
+            <div class="tile-val" id="streakDisplay" style="color:#94a3b8;">0</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- GAME AREA -->
+    <div class="game-area" id="mainUI">
+
+      <!-- History -->
+      <div class="history-row" id="historyRow"></div>
+
+      <!-- Multiplier Stage -->
+      <div class="multiplier-stage">
+        <div class="multiplier-bg idle-bg" id="multiBg"></div>
+        <div id="multiplierDisplay">—</div>
+      </div>
+
+      <!-- Bottom Inputs -->
+      <div class="bottom-controls">
+        <div class="bottom-field">
+          <label for="targetMultiplier">Target Multiplier</label>
+          <div class="bottom-input-wrap">
+            <input type="number" class="bottom-input" id="targetMultiplier"
+              min="1.01" step="0.01" value="2.00"
+              style="padding-right:2.5rem;"
+              oninput="syncWinChance()">
+            <button class="clear-btn" onclick="document.getElementById('targetMultiplier').value=''; syncWinChance();">×</button>
+          </div>
+        </div>
+        <div class="bottom-field">
+          <label for="winChance">Win Chance</label>
+          <div class="bottom-input-wrap">
+            <input type="number" class="bottom-input" id="winChance"
+              min="0.01" max="98" step="0.01" value="49.50"
+              style="padding-right:2rem;"
+              oninput="syncTargetMult()">
+            <span class="bottom-suffix">%</span>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /mainUI -->
+  </div>
+</div>
+
+<!-- LIVE STATS PANEL -->
+<div class="stats-panel hidden" id="liveStats">
+  <div class="stats-header">
+    <div class="stats-title">Live Stats</div>
+    <button class="stats-refresh" onclick="resetLiveStats()" title="Reset stats">↻</button>
+  </div>
+  <div class="stats-body">
+    <div class="stats-summary">
+      <div class="stats-item">
+        <div class="stats-label">Profit</div>
+        <div class="stats-profit" id="liveProfitVal">$0.00</div>
+      </div>
+      <div class="stats-item small">
+        <div class="stats-label">Wins</div>
+        <div class="stats-val" id="liveWins">0</div>
+      </div>
+      <div class="stats-item small">
+        <div class="stats-label">Losses</div>
+        <div class="stats-val" id="liveLosses">0</div>
+      </div>
+    </div>
+    <div class="chart-container">
+      <div class="chart-title">Profit History</div>
+      <div class="chart-hover-value" id="chartHoverValue"></div>
+      <div class="chart-wrapper">
+        <canvas id="profitChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-inner">
+    <div class="footer-line"></div>
+    <div class="footer-row">
+      <p><a href="https://www.ansonh.com/" target="_blank" rel="noreferrer">Anson Heung</a> © 2026</p>
+      <a href="" target="_blank" rel="noreferrer" style="display:flex;align-items:center;gap:.25rem;font-size:.875rem;color:#64748b;">
+        <span>Source Code</span>
+      </a>
+    </div>
+  </div>
+</footer>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<script>
+  /* ─── STATE ─────────────────────────────────────────────── */
+  const HOUSE_EDGE = 0.01;
+  let balance = 1000.00;
+  let winStreak = 0;
+  let isAnimating = false;
+  let history = [];
+
+  // Auto state
+  let autoRunning   = false;
+  let autoTimer     = null;
+  let autoRemaining = 0;
+  let autoTotal     = 0;
+  let autoWins      = 0;
+  let autoLosses    = 0;
+  let autoBaseBet   = 0;
+  let winMode       = 'reset';
+  let lossMode      = 'reset';
+
+  /* ─── LIVE STATS STATE ───────────────────────────────────── */
+  let totalProfit   = 0;
+  let winCount      = 0;
+  let lossCount     = 0;
+  let profitHistory = [];
+  let statsDragActive = false, statsDragOffsetX = 0, statsDragOffsetY = 0;
+  let profitChart   = null;
+  const WIN_COLOR       = 'rgb(74,222,128)';
+  const WIN_COLOR_FILL  = 'rgba(74,222,128,0.3)';
+  const LOSS_COLOR      = 'rgb(248,113,113)';
+  const LOSS_COLOR_FILL = 'rgba(248,113,113,0.3)';
+  const X_AXIS_COLOR    = '#1e293b';
+  const POINT_HOVER_COLOR = '#fff';
+
+  /* ─── DOM ───────────────────────────────────────────────── */
+  const balanceEl    = document.getElementById('balanceDisplay');
+  const betAmountEl  = document.getElementById('betAmount');
+  const betBtn       = document.getElementById('betBtn');
+  const multiEl      = document.getElementById('multiplierDisplay');
+  const multiBg      = document.getElementById('multiBg');
+  const historyRow   = document.getElementById('historyRow');
+  const profitEl     = document.getElementById('profitDisplay');
+  const streakEl     = document.getElementById('streakDisplay');
+  const targetEl     = document.getElementById('targetMultiplier');
+  const winChanceEl  = document.getElementById('winChance');
+  const toastEl      = document.getElementById('toast');
+  const autoBtn      = document.getElementById('autoBtn');
+
+  /* ─── TAB SWITCHING ─────────────────────────────────────── */
+  function switchTab(tab) {
+    const isManual = tab === 'manual';
+    document.getElementById('tabManual').classList.toggle('active', isManual);
+    document.getElementById('tabAuto').classList.toggle('active', !isManual);
+    document.getElementById('manualPanel').style.display = isManual ? '' : 'none';
+    const ap = document.getElementById('autoPanel');
+    if (isManual) { ap.classList.remove('active'); }
+    else          { ap.classList.add('active'); }
+    // Show/hide auto-extra
+    const ae = document.getElementById('autoEx');
+    if (ae) ae.style.display = isManual ? 'none' : 'flex';
+    // stop auto if switching away
+    if (isManual && autoRunning) stopAuto();
+  }
+
+  /* ─── SYNC INPUTS ───────────────────────────────────────── */
+  function syncWinChance() {
+    const t = parseFloat(targetEl.value);
+    if (!isFinite(t) || t < 1.01) return;
+    winChanceEl.value = parseFloat((99 / t).toFixed(8));
+    updateProfitDisplay();
+  }
+  function syncTargetMult() {
+    const c = parseFloat(winChanceEl.value);
+    if (!isFinite(c) || c <= 0) return;
+    targetEl.value = parseFloat((99 / c).toFixed(2));
+    updateProfitDisplay();
+  }
+  function updateProfitDisplay() {
+    const bet = parseFloat(betAmountEl.value) || 0;
+    const target = parseFloat(targetEl.value) || 2;
+    profitEl.textContent = '$' + (bet * (target - 1)).toFixed(2);
+  }
+  betAmountEl.addEventListener('input', updateProfitDisplay);
+  updateProfitDisplay();
+
+  /* ─── LIMBO RNG ─────────────────────────────────────────── */
+  function generateMultiplier() {
+    const r = Math.random();
+    return Math.max(1.01, parseFloat(((1 - HOUSE_EDGE) / (r || 0.0001)).toFixed(2)));
+  }
+
+  /* ─── BALANCE ───────────────────────────────────────────── */
+  function updateBalance(delta) {
+    balance = Math.max(0, balance + delta);
+    balanceEl.textContent = balance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  function addFunds() { updateBalance(500); showToast('Added $500 to your balance', 'neutral'); }
+  function halveBet()  { betAmountEl.value = Math.max(0.01, (parseFloat(betAmountEl.value)||0) / 2).toFixed(2); updateProfitDisplay(); }
+  function doubleBet() { betAmountEl.value = ((parseFloat(betAmountEl.value)||0) * 2).toFixed(2); updateProfitDisplay(); }
+
+  /* ─── TOAST ─────────────────────────────────────────────── */
+  let toastTimer = null;
+  function showToast(msg, type) {
+    toastEl.textContent = msg;
+    toastEl.className = 'show ' + (type === 'win' ? 'win-toast' : type === 'loss' ? 'loss-toast' : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toastEl.className = ''; }, 2000);
+  }
+
+  /* ─── HISTORY BADGE ─────────────────────────────────────── */
+  function addHistoryBadge(mult, isWin) {
+    history.unshift({ mult, isWin });
+    if (history.length > 12) {
+      history.pop();
+      if (historyRow.lastChild) historyRow.removeChild(historyRow.lastChild);
+    }
+    const el = document.createElement('span');
+    el.className = 'hist-badge ' + (isWin ? 'win' : 'loss');
+    el.textContent = mult.toFixed(2) + '×';
+    historyRow.insertBefore(el, historyRow.firstChild);
+  }
+
+  /* ─── ROLLING ANIMATION ─────────────────────────────────── */
+  function animateRoll(finalMult, isWin, duration, onDone) {
+    const start = performance.now();
+    multiEl.classList.add('rolling');
+    multiEl.style.color = '#94a3b8';
+    multiBg.className = 'multiplier-bg idle-bg';
+    function tick(now) {
+      const progress = Math.min((now - start) / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      multiEl.textContent = (1 + (finalMult - 1) * eased).toFixed(2) + '×';
+      if (progress < 1) { requestAnimationFrame(tick); }
+      else {
+        multiEl.textContent = finalMult.toFixed(2) + '×';
+        multiEl.classList.remove('rolling');
+        onDone();
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  /* ─── CORE BET LOGIC ─────────────────────────────────────── */
+  function executeBet(bet, target, onComplete) {
+    updateBalance(-bet);
+    const result = generateMultiplier();
+    const isWin  = result >= target;
+    const dur = autoRunning ? 100 : 200;
+
+    animateRoll(result, isWin, dur, () => {
+      let netChange = -bet;
+      if (isWin) {
+        const payout = bet * target;
+        updateBalance(payout);
+        netChange = payout - bet;
+        winStreak++;
+        multiEl.style.color = '#4ade80';
+        multiBg.className = 'multiplier-bg';
+        multiEl.classList.add('win-flash');
+        if (!autoRunning) showToast(`+$${netChange.toFixed(2)} — You won! 🎉`, 'win');
+      } else {
+        winStreak = 0;
+        multiEl.style.color = '#f87171';
+        multiBg.className = 'multiplier-bg loss-bg';
+        multiEl.classList.add('loss-flash');
+        if (!autoRunning) showToast(`-$${bet.toFixed(2)} — Target: ${target.toFixed(2)}×`, 'loss');
+      }
+      streakEl.textContent = winStreak;
+      streakEl.style.color = winStreak > 0 ? '#4ade80' : '#94a3b8';
+      addHistoryBadge(result, isWin);
+      updateStats(netChange, isWin);
+
+      setTimeout(() => {
+        multiEl.classList.remove('win-flash', 'loss-flash');
+        isAnimating = false;
+        if (onComplete) onComplete(netChange, isWin);
+      }, 500);
+    });
+  }
+
+  /* ─── MANUAL BET ─────────────────────────────────────────── */
+  function placeBet() {
+    if (isAnimating) return;
+    const bet    = parseFloat(betAmountEl.value);
+    const target = parseFloat(targetEl.value);
+    if (!bet || bet <= 0)    { showToast('Enter a valid bet amount', 'neutral'); return; }
+    if (!target || target < 1.01) { showToast('Target multiplier must be ≥ 1.01', 'neutral'); return; }
+    if (bet > balance)       { showToast('Insufficient balance', 'loss'); return; }
+    isAnimating = true;
+    betBtn.disabled = true;
+    executeBet(bet, target, () => { betBtn.disabled = false; });
+  }
+
+  /* ─── ON WIN / LOSS TOGGLE (dice-style) ─────────────────── */
+  function toggleWin() {
+    winMode = winMode === 'reset' ? 'increase' : 'reset';
+    const btn = document.getElementById('winBtn');
+    btn.textContent = winMode === 'reset' ? 'Reset' : 'Increase';
+    btn.classList.toggle('increase', winMode === 'increase');
+  }
+
+  function toggleLoss() {
+    lossMode = lossMode === 'reset' ? 'increase' : 'reset';
+    const btn = document.getElementById('lossBtn');
+    btn.textContent = lossMode === 'reset' ? 'Reset' : 'Increase';
+    btn.classList.toggle('increase', lossMode === 'increase');
+  }
+
+  function applyBetAdjustment(won) {
+    const mode   = won ? winMode : lossMode;
+    const pctInp = won ? document.getElementById('onWinPct') : document.getElementById('onLossPct');
+    const current = parseFloat(betAmountEl.value) || 0;
+    let next;
+    if (mode === 'reset') {
+      next = autoBaseBet;
+    } else {
+      const pct = parseFloat(pctInp.value) || 0;
+      next = current * (1 + pct / 100);
+    }
+    next = Math.max(0.01, parseFloat(next.toFixed(2)));
+    betAmountEl.value = next.toFixed(2);
+    updateProfitDisplay();
+  }
+
+  /* ─── AUTO BET ───────────────────────────────────────────── */
+  function startAuto() {
+    const bet    = parseFloat(betAmountEl.value);
+    const target = parseFloat(targetEl.value);
+    if (!bet || bet <= 0)         { showToast('Enter a valid bet amount', 'neutral'); return; }
+    if (!target || target < 1.01) { showToast('Target multiplier must be ≥ 1.01', 'neutral'); return; }
+    if (bet > balance)            { showToast('Insufficient balance', 'loss'); return; }
+
+    autoBaseBet   = bet;
+    const betsVal = parseInt(document.getElementById('numBets').value) || 0;
+    autoTotal     = betsVal === 0 ? Infinity : betsVal;
+    autoRemaining = autoTotal;
+    autoWins      = 0;
+    autoLosses    = 0;
+    autoRunning   = true;
+
+    autoBtn.style.display = 'none';
+    document.getElementById('stopAutoBtn').style.display = '';
+    //document.getElementById('autoProgress').classList.add('visible');
+    betAmountEl.disabled = true;
+    targetEl.disabled = true;
+    winChanceEl.disabled = true;
+    document.getElementById('numBets').disabled = true;
+    document.getElementById('onWinPct').disabled = true;
+    document.getElementById('onLossPct').disabled = true;
+
+    document.querySelector('.sidebar').classList.add('auto-running');
+    updateAutoProgress();
+    scheduleAutoRoll();
+  }
+
+  function stopAuto(reason) {
+    autoRunning = false;
+    clearTimeout(autoTimer);
+    isAnimating = false;
+    autoBtn.style.display = '';
+    document.getElementById('stopAutoBtn').style.display = 'none';
+    betAmountEl.disabled = false;
+    betAmountEl.value = autoBaseBet > 0 ? autoBaseBet.toFixed(2) : betAmountEl.value;
+    targetEl.disabled = false;
+    winChanceEl.disabled = false;
+    document.getElementById('numBets').disabled = false;
+    document.getElementById('onWinPct').disabled = false;
+    document.getElementById('onLossPct').disabled = false;
+    betBtn && (betBtn.disabled = false);
+    document.querySelector('.sidebar').classList.remove('auto-running');
+    updateProfitDisplay();
+    if (reason) showToast(reason, 'neutral');
+    else if ((autoWins + autoLosses) > 0) showToast(`Auto stopped — ${autoWins}W / ${autoLosses}L`, 'neutral');
+  }
+
+  function scheduleAutoRoll() {
+    if (!autoRunning || autoRemaining <= 0) {
+      if (autoRunning) {
+        showToast(`Done! ${autoWins}W / ${autoLosses}L`, 'neutral');
+        stopAuto();
+      }
+      return;
+    }
+    autoTimer = setTimeout(() => {
+      if (!autoRunning) return;
+      const bet    = parseFloat(betAmountEl.value) || 0;
+      const target = parseFloat(targetEl.value);
+      if (bet <= 0 || bet > balance) { stopAuto('Insufficient balance'); return; }
+
+      const stopProfit = parseFloat(document.getElementById('spI').value) || 0;
+      const stopLoss   = parseFloat(document.getElementById('slI').value) || 0;
+      if (stopProfit > 0 && totalProfit >= stopProfit) { stopAuto(`Profit target reached (+$${totalProfit.toFixed(2)})`); return; }
+      if (stopLoss   > 0 && totalProfit <= -stopLoss)  { stopAuto(`Stop loss hit (-$${Math.abs(totalProfit).toFixed(2)})`); return; }
+
+      isAnimating = true;
+      executeBet(bet, target, (netChange, won) => {
+        if (autoRemaining !== Infinity) autoRemaining--;
+        if (won) autoWins++; else autoLosses++;
+        updateAutoProgress();
+
+        if (stopProfit > 0 && totalProfit >= stopProfit) { stopAuto(`Profit target reached (+$${totalProfit.toFixed(2)})`); return; }
+        if (stopLoss   > 0 && totalProfit <= -stopLoss)  { stopAuto(`Stop loss hit (-$${Math.abs(totalProfit).toFixed(2)})`); return; }
+
+        // Adjust bet
+        betAmountEl.disabled = false;
+        applyBetAdjustment(won);
+        betAmountEl.disabled = true;
+
+        scheduleAutoRoll();
+      });
+    }, 150);
+  }
+
+  function updateAutoProgress() {
+    const done = autoTotal === Infinity ? (autoWins + autoLosses) : (autoTotal - autoRemaining);
+    document.getElementById('progCurrent').textContent = done;
+    document.getElementById('progTotal').textContent   = autoTotal === Infinity ? '∞' : autoTotal;
+    document.getElementById('progWins').textContent    = autoWins + 'W';
+    document.getElementById('progLosses').textContent  = autoLosses + 'L';
+    document.getElementById('progressBarFill').style.width =
+      (autoTotal > 0 && autoTotal !== Infinity ? (done / autoTotal * 100) : 0) + '%';
+  }
+
+  /* ─── LIVE STATS ─────────────────────────────────────────── */
+  function onChartMouseLeave() { document.getElementById('chartHoverValue').textContent = ''; }
+
+  function initChart() {
+    const canvas = document.getElementById('profitChart');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (profitChart) { profitChart.destroy(); profitChart = null; }
+    profitChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: Array(profitHistory.length).fill(''),
+        datasets: [{
+          label: 'Profit',
+          data: [...profitHistory],
+          backgroundColor: (context) => {
+            const chart = context.chart;
+            const { ctx, chartArea, scales } = chart;
+            if (!chartArea || !scales.y) return 'transparent';
+            const zeroY = scales.y.getPixelForValue(0);
+            const top = chartArea.top, bottom = chartArea.bottom;
+            const gradient = ctx.createLinearGradient(0, top, 0, bottom);
+            const zeroRatio = Math.max(0, Math.min(1, (zeroY - top) / (bottom - top)));
+            if (zeroRatio <= 0) { gradient.addColorStop(0, LOSS_COLOR_FILL); gradient.addColorStop(1, LOSS_COLOR_FILL); }
+            else if (zeroRatio >= 1) { gradient.addColorStop(0, WIN_COLOR_FILL); gradient.addColorStop(1, WIN_COLOR_FILL); }
+            else {
+              gradient.addColorStop(0, WIN_COLOR_FILL);
+              gradient.addColorStop(zeroRatio, WIN_COLOR_FILL);
+              gradient.addColorStop(zeroRatio, LOSS_COLOR_FILL);
+              gradient.addColorStop(1, LOSS_COLOR_FILL);
+            }
+            return gradient;
+          },
+          fill: 'origin', tension: 0.4,
+          segment: {
+            borderColor: (ctx) => {
+              const y0 = ctx.p0.parsed.y, y1 = ctx.p1.parsed.y;
+              if (y1 === 0) return y0 < 0 ? LOSS_COLOR : WIN_COLOR;
+              return y1 < 0 ? LOSS_COLOR : WIN_COLOR;
+            }
+          },
+          pointRadius: 0, pointHoverRadius: 5,
+          pointHoverBackgroundColor: POINT_HOVER_COLOR,
+          pointHoverBorderColor: POINT_HOVER_COLOR,
+          borderWidth: 2,
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: false,
+        interaction: { intersect: false, mode: 'index' },
+        plugins: { legend: { display: false }, tooltip: { enabled: false } },
+        scales: {
+          x: { border: { display: false }, grid: { display: false }, ticks: { display: false } },
+          y: {
+            border: { display: false },
+            grid: { color: (ctx) => ctx.tick.value === 0 ? X_AXIS_COLOR : undefined, lineWidth: 2 },
+            ticks: { display: false }, grace: '1%',
+          },
+        },
+        onHover: (event, elements) => {
+          const hoverEl = document.getElementById('chartHoverValue');
+          if (elements.length) {
+            const value = profitHistory[elements[0].index];
+            hoverEl.textContent = (value >= 0 ? '+' : '') + value.toFixed(2);
+            hoverEl.className = `chart-hover-value ${value >= 0 ? 'pos' : 'neg'}`;
+          } else {
+            hoverEl.textContent = '';
+          }
+        },
+      },
+    });
+    canvas.removeEventListener('mouseleave', onChartMouseLeave);
+    canvas.addEventListener('mouseleave', onChartMouseLeave);
+  }
+
+  function updateStats(profit, won) {
+    totalProfit += profit;
+    if (profit > 0) winCount++; else if (profit < 0) lossCount++;
+    profitHistory.push(totalProfit);
+    if (profitHistory.length > 50) profitHistory.shift();
+
+    const liveProfitEl = document.getElementById('liveProfitVal');
+    const winsEl   = document.getElementById('liveWins');
+    const lossesEl = document.getElementById('liveLosses');
+    if (liveProfitEl) {
+      liveProfitEl.textContent = (totalProfit >= 0 ? '$' : '-$') + Math.abs(totalProfit).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      liveProfitEl.classList.toggle('pos', totalProfit >= 0.01);
+      liveProfitEl.classList.toggle('neg', totalProfit <= -0.01);
+    }
+    if (winsEl)   winsEl.textContent   = winCount;
+    if (lossesEl) lossesEl.textContent = lossCount;
+
+    if (document.getElementById('liveStats').classList.contains('hidden')) return;
+    if (profitChart) {
+      try {
+        profitChart.data.labels = Array(profitHistory.length).fill('');
+        profitChart.data.datasets[0].data = [...profitHistory];
+        profitChart.update('none');
+      } catch(e) { initChart(); }
+    } else {
+      initChart();
+    }
+  }
+
+  function resetLiveStats() {
+    totalProfit = 0; winCount = 0; lossCount = 0; profitHistory = [];
+    const liveProfitEl = document.getElementById('liveProfitVal');
+    const winsEl   = document.getElementById('liveWins');
+    const lossesEl = document.getElementById('liveLosses');
+    const hoverEl  = document.getElementById('chartHoverValue');
+    if (liveProfitEl) { liveProfitEl.textContent = '$0.00'; liveProfitEl.classList.remove('pos','neg'); }
+    if (winsEl)   winsEl.textContent   = '0';
+    if (lossesEl) lossesEl.textContent = '0';
+    if (hoverEl)  hoverEl.textContent  = '';
+    if (profitChart) { profitChart.data.labels = []; profitChart.data.datasets[0].data = []; profitChart.update('none'); }
+  }
+
+  function toggleStats() {
+    const panel = document.getElementById('liveStats'), btn = document.getElementById('statsToggleBtn');
+    const isHidden = panel.classList.contains('hidden');
+    if (isHidden) {
+      panel.classList.remove('hidden');
+      btn.textContent = 'Hide Live Stats';
+      if (!panel.style.left) {
+        const rect = panel.getBoundingClientRect();
+        panel.style.left = (window.innerWidth - rect.width - 20) + 'px';
+        panel.style.top  = rect.top + 'px';
+        panel.style.right = 'auto';
+      }
+      initChart();
+    } else {
+      panel.classList.add('hidden');
+      btn.textContent = 'Show Live Stats';
+    }
+  }
+
+  function initStatsDrag() {
+    const panel = document.getElementById('liveStats');
+    const header = panel ? panel.querySelector('.stats-header') : null;
+    if (!panel || !header) return;
+    header.addEventListener('mousedown', e => {
+      if (panel.classList.contains('hidden')) return;
+      statsDragActive = true;
+      const rect = panel.getBoundingClientRect();
+      panel.style.left = rect.left + 'px'; panel.style.top = rect.top + 'px'; panel.style.right = 'auto';
+      statsDragOffsetX = e.clientX - rect.left; statsDragOffsetY = e.clientY - rect.top;
+      document.addEventListener('mousemove', onStatsDragMove);
+      document.addEventListener('mouseup',   onStatsDragEnd);
+    });
+  }
+  function onStatsDragMove(e) {
+    if (!statsDragActive) return;
+    const panel = document.getElementById('liveStats'), margin = 8;
+    let x = e.clientX - statsDragOffsetX, y = e.clientY - statsDragOffsetY;
+    const rect = panel.getBoundingClientRect();
+    x = Math.max(margin, Math.min(window.innerWidth  - rect.width  - margin, x));
+    y = Math.max(margin, Math.min(window.innerHeight - rect.height - margin, y));
+    panel.style.left = x + 'px'; panel.style.top = y + 'px';
+  }
+  function onStatsDragEnd() {
+    statsDragActive = false;
+    document.removeEventListener('mousemove', onStatsDragMove);
+    document.removeEventListener('mouseup',   onStatsDragEnd);
+  }
+
+  initStatsDrag();
+
+  /* ─── KEYBOARD ───────────────────────────────────────────── */
+  document.addEventListener('keydown', e => {
+    if ((e.code === 'Space' || e.code === 'Enter') &&
+        document.activeElement.tagName !== 'INPUT' && !autoRunning) {
+      e.preventDefault();
+      placeBet();
+    }
+  });
+</script>
+</body>
+</html>

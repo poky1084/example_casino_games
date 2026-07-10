@@ -1,0 +1,1322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Tower — grid pre‑select</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+  *,::before,::after{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Inter,ui-sans-serif,system-ui,sans-serif;background:#1f2937;min-height:100dvh;display:flex;flex-direction:column}
+
+  /* NAV */
+  nav{position:sticky;top:0;z-index:10;width:100%;background:#374151;padding:0 1.25rem;box-shadow:0 4px 12px rgba(0,0,0,.4)}
+  .nav-inner{max-width:80rem;margin:0 auto;display:flex;height:3.5rem;align-items:center;justify-content:space-between}
+  .balance-box{display:flex;gap:.5rem;background:#0f172a;padding:.5rem .75rem;border-radius:.375rem;font-size:.875rem;font-weight:600;color:#fff;font-variant-numeric:tabular-nums}
+  .balance-box .sym{color:#6b7280}
+  .add-btn{background:#2563eb;color:#fff;padding:.5rem 1rem;border:none;border-radius:.375rem;font-size:.875rem;font-weight:500;cursor:pointer;transition:background .15s}
+  .add-btn:hover{background:#3b82f6}
+
+  /* LAYOUT */
+  .page{flex:1;padding:0 1.25rem}
+  .container{max-width:80rem;margin:1.25rem auto;min-width:300px}
+  .game-wrap{display:flex;flex-direction:column-reverse;overflow:hidden;border-radius:.5rem}
+  @media(min-width:1024px){.game-wrap{flex-direction:row}}
+
+  /* LEFT PANEL */
+  .left-panel{display:flex;flex-direction:column;gap:1.25rem;background:#334155;padding:.75rem}
+  @media(min-width:1024px){.left-panel{max-width:20rem;min-width:17rem}}
+
+  .tabs{display:flex;gap:.25rem;background:#0f172a;border-radius:9999px;padding:.25rem}
+  .tab-btn{flex:1;border:none;border-radius:9999px;padding:.5rem;font-size:.875rem;font-weight:500;color:#fff;cursor:pointer;background:transparent;transition:background .15s}
+  .tab-btn.active{background:#475569}
+  .tab-btn:hover:not(.active){background:#475569aa}
+
+  .field label{display:block;font-size:.875rem;font-weight:500;color:#cbd5e1;margin-bottom:.25rem}
+  .input-row{display:flex}
+  .amount-input{flex:1;background:#0f172a;border:2px solid #475569;border-radius:.375rem 0 0 .375rem;padding:.5rem .5rem .5rem 1.75rem;color:#fff;font-size:.875rem;outline:none;-moz-appearance:none;appearance:none;transition:border-color .15s}
+  .amount-input:hover,.amount-input:focus{border-color:#64748b}
+  .dollar-sym{position:absolute;left:.75rem;top:.55rem;color:#64748b;pointer-events:none;font-size:.875rem;user-select:none}
+  .input-wrap{position:relative;flex:1}
+  .half-btn,.double-btn{background:#475569;border:none;color:#fff;padding:.5rem 1rem;font-weight:700;font-size:.875rem;cursor:pointer;transition:background .15s}
+  .half-btn{font-variant-numeric:diagonal-fractions}
+  .double-btn{border-radius:0 .375rem .375rem 0;border-left:2px solid #1e293b}
+  .half-btn:hover,.double-btn:hover{background:#64748b}
+
+  .select-wrap{position:relative}
+  .styled-select{width:100%;background:#0f172a;border:2px solid #475569;border-radius:.375rem;padding:.5rem .75rem;color:#fff;font-size:.875rem;appearance:none;cursor:pointer;outline:none;transition:border-color .15s}
+  .styled-select:hover,.styled-select:focus{border-color:#64748b}
+  .select-arrow{position:absolute;right:.75rem;top:.75rem;color:#64748b;pointer-events:none}
+
+  .bet-btn{background:#22c55e;border:none;border-radius:.375rem;padding:.75rem;font-weight:600;font-size:.875rem;color:#0f172a;cursor:pointer;transition:background .15s;touch-action:manipulation}
+  .bet-btn:hover{background:#4ade80}
+  .bet-btn:active{background:#16a34a}
+  .bet-btn:disabled{background:#525252;color:#a3a3a3;cursor:not-allowed}
+  .cashout-btn{background:#2563eb;border:none;border-radius:.375rem;padding:.75rem;font-weight:600;font-size:.875rem;color:#fff;cursor:pointer;transition:background .15s;touch-action:manipulation}
+  .cashout-btn:hover{background:#3b82f6}
+  .cashout-btn:active{background:#1d4ed8}
+  .random-btn{background:#475569;border:none;border-radius:.375rem;padding:.75rem;font-size:.875rem;font-weight:500;color:#fff;cursor:pointer;transition:background .15s;touch-action:manipulation}
+  .random-btn:hover:not(:disabled){background:#64748b}
+  .random-btn:disabled{opacity:.5;cursor:not-allowed}
+
+  .profit-label{font-size:.875rem;font-weight:500;color:#cbd5e1}
+  .profit-mult{color:#94a3b8;font-size:.75rem}
+  .profit-amount{font-size:.875rem;color:#94a3b8;font-variant-numeric:tabular-nums}
+  .profit-row{display:flex;justify-content:space-between;align-items:center}
+  .profit-display{background:#0f172a;border-radius:.375rem;padding:.5rem .75rem;font-size:.875rem;color:#fff;font-variant-numeric:tabular-nums}
+
+  /* RIGHT PANEL (game area) */
+  .right-panel{flex:1;background:#111827;display:flex;align-items:center;justify-content:center;padding:1rem}
+
+  /* TOWER GRID - Fixed tile sizes + preselection styling */
+  #towerGame{
+    width:100%;
+    max-width:600px;
+    margin:0 auto;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+  }
+  
+  .tower-outer{
+    position:relative;
+    padding-right:4rem;
+    width:100%;
+    display:flex;
+    justify-content:center;
+  }
+  
+  .tower-grid{
+    display:flex;
+    flex-direction:column;
+    gap:5px;
+    width:fit-content;
+    margin:0 auto;
+  }
+  
+  .tower-row{
+    display:grid;
+    gap:5px;
+    justify-content:center;
+  }
+  
+  .tower-row.cols-4{
+    grid-template-columns:repeat(4, minmax(70px, 1fr));
+  }
+  
+  .tower-row.cols-3{
+    grid-template-columns:repeat(3, minmax(70px, 1fr));
+  }
+  
+  .tower-row.cols-2{
+    grid-template-columns:repeat(2, minmax(70px, 1fr));
+  }
+
+  .tower-cell{
+    aspect-ratio:1.8/1;
+    width:100%;
+    min-width:70px;
+    max-width:90px;
+    border-radius:.375rem;
+    border:none;
+    cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    font-size:1.4rem;
+    transition:transform .1s, background .2s, box-shadow .2s;
+    position:relative;
+    overflow:hidden;
+  }
+  
+  .tower-cell.idle{
+    background:#1e293b;
+    border:2px solid #334155;
+  }
+  .tower-cell.idle:hover{
+    background:#253348;
+    border-color:#475569;
+    transform:scale(1.04);
+  }
+  .tower-cell.active-row{
+    background:#1e3a5f;
+    border:2px solid #3b82f6;
+    animation:pulse-cell 1.4s ease-in-out infinite;
+    cursor:pointer;
+  }
+  .tower-cell.active-row:hover{
+    background:#1e4a7f;
+    border-color:#60a5fa;
+    transform:scale(1.06);
+  }
+  .tower-cell.safe{           /* green winning tile (only clicked ones) */
+    background:#14532d;
+    border:2px solid #22c55e;
+    cursor:default;
+    animation:reveal-safe .3s ease-out;
+  }
+  .tower-cell.bomb{           /* red losing tile (only clicked bomb) */
+    background:#7f1d1d;
+    border:2px solid #ef4444;
+    cursor:default;
+    animation:reveal-bomb .3s ease-out;
+  }
+  .tower-cell.cleared{        /* other tiles in same row after pick – gray no egg */
+    background:#1e293b;
+    border:2px solid #334155;
+    cursor:default;
+    opacity:.7;
+  }
+  .tower-cell.inactive{
+    background:#111827;
+    border:2px solid #1e293b;
+    cursor:default;
+    opacity:.6;
+  }
+  .tower-cell.revealed-safe{  /* unchosen safe tiles – gray with egg */
+    background:#2d3a4a;
+    border:2px solid #4a5a6e;
+    cursor:default;
+    opacity:.9;
+  }
+  .tower-cell.revealed-bomb{  /* unchosen bombs – red with skull */
+    background:#1e293b;
+    border:2px solid;
+    cursor:default;
+    animation:reveal-bomb .3s ease-out;
+  }
+  .tower-cell.win-tile{       /* legacy, but we use .safe for clicked wins */
+    background:#14532d;
+    border:2px solid #22c55e;
+    cursor:default;
+    animation:reveal-safe .3s ease-out;
+  }
+
+  /* Preselection indicator (blue glowing border) */
+  .tower-cell.preselected{
+    border:3px solid #3b82f6;
+    box-shadow: 0 0 12px #3b82f6;
+    transform: scale(1.02);
+    background:#1e3a5f;
+    color:#fff;
+  }
+  .tower-cell.preselected .preselect-badge{
+    position:absolute;
+    top:2px;
+    right:4px;
+    font-size:1.2rem;
+    filter:drop-shadow(0 0 2px black);
+  }
+
+  @keyframes pulse-cell{
+    0%,100%{box-shadow:0 0 0 0 rgba(59,130,246,.4)}
+    50%{box-shadow:0 0 0 6px rgba(59,130,246,0)}
+  }
+  @keyframes reveal-safe{
+    0%{transform:scale(.85);opacity:0}
+    60%{transform:scale(1.08)}
+    100%{transform:scale(1);opacity:1}
+  }
+  @keyframes reveal-bomb{
+    0%{transform:scale(.85) rotate(-5deg);opacity:0}
+    60%{transform:scale(1.1) rotate(3deg)}
+    100%{transform:scale(1) rotate(0);opacity:1}
+  }
+
+  /* Egg SVG inline */
+  .egg-icon{width:1.4rem;height:1.4rem}
+  .skull-icon{width:1.5rem;height:1.5rem}
+  .check-icon{width:1rem;height:1rem;color:#4ade80}
+
+  /* Multiplier strip */
+  .mult-strip{
+    position:absolute;
+    right:0;
+    top:50%;
+    transform:translateY(-50%);
+    display:flex;
+    flex-direction:column;
+    gap:5px;
+    width:3.5rem;
+  }
+  
+  .mult-badge{
+    height:calc((100% - 5px * (var(--rows) - 1)) / var(--rows));
+    display:flex;align-items:center;justify-content:flex-start;
+    font-size:.7rem;font-weight:700;color:#94a3b8;
+    min-height:1.5rem;
+    font-variant-numeric:tabular-nums;
+    white-space:nowrap;
+    padding-left:0.5rem;
+  }
+  .mult-badge.active-mult{color:#facc15}
+  .mult-badge.passed-mult{color:#4ade80}
+
+  /* Status message */
+  #statusMsg{
+    text-align:center;
+    font-size:.875rem;
+    font-weight:600;
+    padding:.5rem;
+    border-radius:.375rem;
+    margin-bottom:1rem;
+    min-height:2rem;
+    display:flex;align-items:center;justify-content:center;
+    transition:all .3s;
+    width:100%;
+  }
+  #statusMsg.win{background:#14532d;color:#4ade80}
+  #statusMsg.lose{background:#7f1d1d;color:#fca5a5}
+  #statusMsg.playing{background:#1e3a5f;color:#93c5fd}
+  #statusMsg.idle{background:transparent;color:#475569}
+
+  /* AUTO PANEL */
+  .auto-panel{display:none;flex-direction:column;gap:1rem}
+  .auto-panel.visible{display:flex}
+
+  .auto-row{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+  .auto-field label{display:block;font-size:.75rem;font-weight:500;color:#94a3b8;margin-bottom:.25rem}
+  .auto-input{width:100%;background:#0f172a;border:2px solid #475569;border-radius:.375rem;padding:.4rem .5rem .4rem 1.5rem;color:#fff;font-size:.8rem;outline:none;transition:border-color .15s}
+  .auto-input:hover,.auto-input:focus{border-color:#64748b}
+  .auto-input-wrap{position:relative}
+  .auto-sym{position:absolute;left:.45rem;top:.45rem;color:#64748b;pointer-events:none;font-size:.75rem;user-select:none}
+  .auto-input-plain{width:100%;background:#0f172a;border:2px solid #475569;border-radius:.375rem;padding:.4rem .5rem;color:#fff;font-size:.8rem;outline:none;transition:border-color .15s}
+  .auto-input-plain:hover,.auto-input-plain:focus{border-color:#64748b}
+
+  .toggle-row{display:flex;align-items:center;justify-content:space-between;padding:.3rem 0}
+  .toggle-label{font-size:.8rem;color:#94a3b8;font-weight:500}
+  .toggle-switch{position:relative;width:2.5rem;height:1.4rem;cursor:pointer}
+  .toggle-switch input{opacity:0;width:0;height:0;position:absolute}
+  .toggle-slider{position:absolute;inset:0;background:#374151;border-radius:9999px;transition:background .2s}
+  .toggle-slider::before{content:'';position:absolute;width:1rem;height:1rem;left:.2rem;top:.2rem;background:#fff;border-radius:50%;transition:transform .2s}
+  .toggle-switch input:checked+.toggle-slider{background:#22c55e}
+  .toggle-switch input:checked+.toggle-slider::before{transform:translateX(1.1rem)}
+
+  /* Preselect hint (removed separate grid, now in tower) */
+  .preselect-note{
+    font-size:.7rem;color:#94a3b8;padding:.3rem;text-align:center;
+    background:#0f172a;border-radius:.375rem;
+  }
+
+
+  .auto-stats{background:#0f172a;border-radius:.375rem;padding:.5rem .75rem;font-size:.75rem;color:#94a3b8;display:flex;justify-content:space-between}
+  .auto-stat-val{font-weight:600;color:#fff;font-variant-numeric:tabular-nums}
+  .auto-stat-val.pos{color:#4ade80}
+  .auto-stat-val.neg{color:#f87171}
+
+  /* ── AUTO EXTRA (dice-style) ─────────────────────────────────── */
+  .auto-extra{display:none;flex-direction:column;gap:12px}
+  .sub-label{font-size:.8rem;font-weight:500;color:#cbd5e1;margin-bottom:2px}
+  .on-row{display:flex;align-items:center;gap:6px}
+  .on-row span{font-size:.75rem;color:#94a3b8;white-space:nowrap}
+  .reset-sm{background:#475569;color:#fff;border:none;border-radius:4px;padding:5px 10px;font-size:.75rem;cursor:pointer}
+  .reset-sm:hover{background:#64748b}
+  .reset-sm.increase{background:#1e40af}
+  .reset-sm.increase:hover{background:#2563eb}
+  .pct-inp{flex:1;background:#0f172a;border:2px solid #475569;border-radius:.375rem;padding:5px 22px 5px 8px;font-size:.8rem;color:#fff;outline:none;min-width:0}
+  .pct-inp:hover,.pct-inp:focus{border-color:#64748b}
+  .pct-unit{font-size:.75rem;color:#64748b;margin-left:-18px;user-select:none}
+  .text-inp{width:100%;background:#0f172a;border:2px solid #475569;border-radius:6px;padding:8px 12px;font-size:.85rem;color:#fff;outline:none;transition:border-color .15s}
+  .text-inp:hover,.text-inp:focus{border-color:#64748b}
+
+  .auto-progress{background:#0f172a;border-radius:.375rem;padding:.6rem .75rem;font-size:.82rem;color:#94a3b8;display:none;gap:.5rem;align-items:center;flex-wrap:wrap}
+  .auto-progress.visible{display:flex}
+  .auto-progress .prog-val{font-weight:700;font-variant-numeric:tabular-nums;color:#f1f5f9}
+  .auto-progress .prog-win{color:#4ade80}
+  .auto-progress .prog-loss{color:#f87171}
+  .progress-bar-wrap{width:100%;height:5px;background:#1e293b;border-radius:9999px;overflow:hidden}
+  .progress-bar-fill{height:100%;background:#22c55e;border-radius:9999px;transition:width .15s linear;width:0%}
+
+  .stop-btn{background:#ef4444;color:#fff;border:none;border-radius:.375rem;padding:.75rem;font-weight:600;font-size:.875rem;cursor:pointer;transition:background .15s;touch-action:manipulation}
+  .stop-btn:hover{background:#f87171}
+  .stop-btn:active{background:#dc2626}
+
+  /* ── LIVE STATS PANEL ─────────────────────────────────────────── */
+  .stats-toggle-row{margin-top:8px}
+  .stats-toggle-btn{width:100%;background:#0f172a;border:1px solid #4b5563;color:#e5e7eb;border-radius:6px;padding:7px 10px;font-size:.78rem;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
+  .stats-toggle-btn:hover{background:#111827;border-color:#6b7280}
+  .stats-panel{position:fixed;right:20px;top:84px;width:300px;background:#0f172a;border-radius:10px;border:1px solid #1e293b;box-shadow:0 18px 50px rgba(0,0,0,.7);padding:16px;z-index:20;display:flex;flex-direction:column;gap:12px}
+  .stats-panel.hidden{display:none}
+  .stats-header{display:flex;align-items:center;justify-content:space-between;cursor:move;-webkit-user-select:none;user-select:none}
+  .stats-title{font-size:.9rem;font-weight:600;color:#e5e7eb;display:flex;align-items:center;gap:6px}
+  .stats-title::before{content:'';width:12px;height:12px;border-radius:999px;background:linear-gradient(135deg,#22c55e,#16a34a);box-shadow:0 0 12px rgba(34,197,94,.7)}
+  .stats-refresh{background:transparent;border:none;color:#9ca3af;font-size:.9rem;padding:4px;border-radius:4px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .stats-refresh:hover{background:#1e293b;color:#e5e7eb}
+  .stats-body{display:flex;flex-direction:column;gap:12px}
+  .stats-summary{display:flex;gap:12px;align-items:flex-end}
+  .stats-item{flex:1}
+  .stats-item.small{flex:.7}
+  .stats-label{font-size:.7rem;color:#9ca3af;margin-bottom:2px;font-weight:500}
+  .stats-profit{font-size:1rem;font-weight:600;font-variant-numeric:tabular-nums}
+  .stats-profit.pos{color:#4ade80}
+  .stats-profit.neg{color:#f87171}
+  .stats-val{font-size:.9rem;font-weight:600;font-variant-numeric:tabular-nums}
+  #liveWins{color:#4ade80}
+  #liveLosses{color:#f87171}
+  .chart-container{position:relative;background:#0f172a;border-radius:8px;padding:12px 8px 8px 8px;margin-top:4px}
+  .chart-title{font-size:.8rem;font-weight:500;color:#94a3b8;margin-bottom:8px}
+  .chart-hover-value{position:absolute;top:12px;right:12px;font-size:.9rem;font-weight:600;font-variant-numeric:tabular-nums;z-index:10}
+  .chart-hover-value.pos{color:#4ade80}
+  .chart-hover-value.neg{color:#f87171}
+  .chart-wrapper{height:120px;width:100%}
+
+  /* Toast */
+  .toast{position:fixed;bottom:2rem;left:50%;transform:translateX(-50%);background:#1e293b;color:#f1f5f9;padding:.6rem 1.2rem;border-radius:.5rem;font-size:.875rem;font-weight:500;box-shadow:0 8px 20px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .25s;z-index:50;white-space:nowrap}
+  .toast.show{opacity:1}
+
+  /* Footer */
+  footer{padding:4rem 1.25rem 1rem}
+  .footer-inner{max-width:40rem;margin:0 auto}
+  .footer-line{height:1px;background:#334155;margin-bottom:.5rem}
+  .footer-row{display:flex;justify-content:space-between;align-items:center;padding:.5rem}
+  .footer-copy{font-size:.875rem;color:#64748b}
+  .footer-link{font-size:.875rem;color:#0891b2;text-decoration:none;transition:color .15s}
+  .footer-link:hover{color:#06b6d4}
+
+  /* Responsive adjustments */
+  @media (max-width: 640px) {
+    .tower-cell {
+      min-width: 55px;
+      max-width: 70px;
+    }
+    .mult-strip {
+      width: 3rem;
+    }
+    .mult-badge {
+      font-size: 0.6rem;
+    }
+  }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-inner">
+    <div></div>
+    <div class="balance-box">
+      <span class="sym">$</span>
+      <span id="navBalance" style="min-width:4rem;text-align:right">1,000.00</span>
+    </div>
+    <button class="add-btn" onclick="addFunds()">Add</button>
+  </div>
+</nav>
+
+<!-- MAIN PAGE -->
+<div class="page">
+  <div class="container">
+    <div class="game-wrap">
+
+      <!-- LEFT CONTROLS -->
+      <div class="left-panel">
+        <!-- Manual / Auto tabs -->
+        <div class="tabs">
+          <button class="tab-btn active" id="manualTab" onclick="switchTab('manual')">Manual</button>
+          <button class="tab-btn" id="autoTab" onclick="switchTab('auto')">Auto</button>
+        </div>
+
+        <!-- Bet Amount (shared) -->
+        <div class="field">
+          <label for="betAmount">Bet Amount</label>
+          <div class="input-row">
+            <div class="input-wrap">
+              <input id="betAmount" class="amount-input" type="number" min="0.01" step="0.01" inputmode="decimal" value="1.00">
+              <span class="dollar-sym">$</span>
+            </div>
+            <button class="half-btn" onclick="halveBet()">1/2</button>
+            <button class="double-btn" onclick="doubleBet()">2×</button>
+          </div>
+        </div>
+
+        <!-- Difficulty (shared) -->
+        <div class="field">
+          <label for="diffSelect">Difficulty</label>
+          <div class="select-wrap">
+            <select id="diffSelect" class="styled-select" onchange="onDiffChange()">
+              <option value="easy">Easy</option>
+              <option value="medium">Medium</option>
+              <option value="hard">Hard</option>
+              <option value="expert">Expert</option>
+              <option value="master">Master</option>
+            </select>
+            <svg class="select-arrow" xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="currentColor" viewBox="0 0 256 256"><path d="M216.49,104.49l-80,80a12,12,0,0,1-17,0l-80-80a12,12,0,0,1,17-17L128,159l71.51-71.52a12,12,0,0,1,17,17Z"/></svg>
+          </div>
+        </div>
+
+        <!-- ── MANUAL PANEL ── -->
+        <div id="manualPanel">
+          <div style="display:flex;flex-direction:column;gap:.75rem">
+            <button class="bet-btn" id="betBtn" onclick="onBetClick()">Bet</button>
+            <button class="cashout-btn" id="cashoutBtn" style="display:none" onclick="cashout()">Cashout</button>
+            <button class="random-btn" id="randomBtn" onclick="randomPick()" disabled>Random Pick</button>
+            <button class="random-btn" onclick="clearPreselection()" style="background:#374151;border:1px solid #475569;">🗑 Clear Grid Tiles</button>
+          </div>
+        </div>
+
+        <!-- ── AUTO PANEL ── -->
+        <!-- ── AUTO PANEL ── -->
+        <div id="autoPanel" class="auto-panel">
+
+          <div class="auto-extra" id="autoEx">
+            <div>
+              <span class="sub-label">Number of Bets</span>
+              <input class="text-inp" id="numBets" type="number" min="0" value="0" placeholder="0 = ∞">
+            </div>
+            <div>
+              <div class="sub-label">On Win</div>
+              <div class="on-row">
+                <button class="reset-sm" id="winBtn" onclick="toggleWin()">Reset</button>
+                <span>Increase by:</span>
+                <input class="pct-inp" id="onWinPct" type="number" min="0" value="0">
+                <span class="pct-unit">%</span>
+              </div>
+            </div>
+            <div>
+              <div class="sub-label">On Loss</div>
+              <div class="on-row">
+                <button class="reset-sm" id="lossBtn" onclick="toggleLoss()">Reset</button>
+                <span>Increase by:</span>
+                <input class="pct-inp" id="onLossPct" type="number" min="0" value="0">
+                <span class="pct-unit">%</span>
+              </div>
+            </div>
+            <div>
+              <span class="sub-label">Stop on Profit <span style="color:#4ade80;float:right">$<span id="spl">0.00</span></span></span>
+              <input class="text-inp" id="spI" type="number" min="0" value="0" oninput="document.getElementById('spl').textContent=(parseFloat(this.value)||0).toFixed(2)">
+            </div>
+            <div>
+              <span class="sub-label">Stop on Loss <span style="color:#f87171;float:right">$<span id="sll">0.00</span></span></span>
+              <input class="text-inp" id="slI" type="number" min="0" value="0" oninput="document.getElementById('sll').textContent=(parseFloat(this.value)||0).toFixed(2)">
+            </div>
+          </div>
+
+          <!-- Progress -->
+          <div class="auto-progress" id="autoProgress">
+            <div style="width:100%;display:flex;justify-content:space-between;align-items:center;">
+              <span>Bet <span class="prog-val" id="progCurrent">0</span> / <span class="prog-val" id="progTotal">0</span></span>
+              <span><span class="prog-win" id="progWins">0W</span> &nbsp;<span class="prog-loss" id="progLosses">0L</span></span>
+            </div>
+            <div class="progress-bar-wrap" style="width:100%">
+              <div class="progress-bar-fill" id="progressBarFill"></div>
+            </div>
+          </div>
+
+          <button class="random-btn" onclick="clearPreselection()" style="background:#374151;border:1px solid #475569;">🗑 Clear Grid Tiles</button>
+          <button class="bet-btn" id="startAutoBtn" onclick="startAutoPlay()">▶ Start Auto</button>
+          <button class="stop-btn" id="stopAutoBtn" style="display:none;" onclick="stopAutoPlay('Stopped by user')">■ Stop Auto</button>
+        </div>
+
+        <!-- Profit display (shared) -->
+        <div>
+          <div class="profit-row" style="margin-bottom:.25rem">
+            <span class="profit-label">Total Profit <span class="profit-mult" id="profitMult">(1.00×)</span></span>
+            <span class="profit-amount" id="profitAmount">$0.00</span>
+          </div>
+          <div class="profit-display" id="profitDisplay">0.00000000</div>
+        </div>
+        <div class="stats-toggle-row">
+          <button class="stats-toggle-btn" id="statsToggleBtn" onclick="toggleStats()">Show Live Stats</button>
+        </div>
+      </div>
+
+      <!-- RIGHT: TOWER GAME with integrated pre‑select -->
+      <div class="right-panel">
+        <div id="towerGame">
+          <div id="statusMsg" class="idle">Place a bet to start</div>
+          <div class="tower-outer">
+            <div class="tower-grid" id="towerGrid"></div>
+            <div class="mult-strip" id="multStrip"></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- LIVE STATS PANEL -->
+<div class="stats-panel hidden" id="liveStats">
+  <div class="stats-header">
+    <div class="stats-title">Live Stats</div>
+    <button class="stats-refresh" onclick="resetLiveStats()" title="Reset stats">↻</button>
+  </div>
+  <div class="stats-body">
+    <div class="stats-summary">
+      <div class="stats-item">
+        <div class="stats-label">Profit</div>
+        <div class="stats-profit" id="liveProfitVal">$0.00</div>
+      </div>
+      <div class="stats-item small">
+        <div class="stats-label">Wins</div>
+        <div class="stats-val" id="liveWins">0</div>
+      </div>
+      <div class="stats-item small">
+        <div class="stats-label">Losses</div>
+        <div class="stats-val" id="liveLosses">0</div>
+      </div>
+    </div>
+    <div class="chart-container">
+      <div class="chart-title">Profit History</div>
+      <div class="chart-hover-value" id="chartHoverValue"></div>
+      <div class="chart-wrapper">
+        <canvas id="profitChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-inner">
+    <div class="footer-line"></div>
+    <div class="footer-row">
+      <p class="footer-copy"><a class="footer-link" href="https://www.ansonh.com/" target="_blank" rel="noreferrer">Anson Heung</a> © 2026</p>
+      <a class="footer-copy" style="display:flex;align-items:center;gap:.25rem" href="" target="_blank" rel="noreferrer"><span>Source Code</span></a>
+    </div>
+  </div>
+</footer>
+
+<script>
+// ── CONFIG ──────────────────────────────────────────────────────────────────
+const ROWS = 9;
+
+const MULTIPLIERS = {
+  easy: [1.31, 1.74, 2.32, 3.10, 4.13, 5.51, 7.34, 9.79, 13.05],
+  medium: [1.47, 2.21, 3.31, 4.96, 7.44, 11.16, 16.74, 25.11, 37.67],
+  hard: [1.96, 3.92, 7.84, 15.68, 31.36, 62.72, 125.44, 250.88, 501.76],
+  expert: [2.94, 8.82, 26.46, 79.38, 238.14, 714.42, 2143.26, 6429.78, 19289.34],
+  master: [3.92, 15.68, 62.72, 250.88, 1003.52, 4014.08, 16056.32, 64225.28, 256901.12]
+};
+
+const DIFF_CONFIG = {
+  easy: { cols: 4, winningTiles: 3, bombs: 1 },
+  medium: { cols: 3, winningTiles: 2, bombs: 1 },
+  hard: { cols: 2, winningTiles: 1, bombs: 1 },
+  expert: { cols: 3, winningTiles: 1, bombs: 2 },
+  master: { cols: 4, winningTiles: 1, bombs: 3 }
+};
+
+function getMult(row, diff) {
+  return MULTIPLIERS[diff][row] || 1.00;
+}
+
+// ── STATE ────────────────────────────────────────────────────────────────────
+let balance = 1000.00;
+let gameActive = false;
+let currentRow = 0;
+let bet = 0;
+let difficulty = 'easy';
+let rowBombs = [];
+let safeChoices = [];
+let bombClicks = [];
+
+// Auto state
+let autoActive = false;
+let autoRoundsDone = 0;
+let autoWins = 0;
+let autoLosses = 0;
+let autoStartBalance = 0;
+let autoBaseBet = 1.00;
+let autoCurrentBet = 1.00;
+let autoTimeout = null;
+let preselectedTiles = {}; // { rowIndex: colIndex }
+let currentTab = 'manual';
+
+function getBet() {
+  return parseFloat(document.getElementById('betAmount').value) || 0;
+}
+
+// ── UI HELPERS ───────────────────────────────────────────────────────────────
+function formatMoney(n) {
+  return n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+function updateNav() {
+  document.getElementById('navBalance').textContent = formatMoney(balance);
+}
+function addFunds() {
+  balance += 100;
+  updateNav();
+}
+function halveBet() {
+  const el = document.getElementById('betAmount');
+  el.value = Math.max(0.01, parseFloat(el.value || 1) / 2).toFixed(2);
+}
+function doubleBet() {
+  const el = document.getElementById('betAmount');
+  el.value = Math.min(balance, parseFloat(el.value || 1) * 2).toFixed(2);
+}
+
+function switchTab(t) {
+  currentTab = t;
+  document.getElementById('manualTab').classList.toggle('active', t === 'manual');
+  document.getElementById('autoTab').classList.toggle('active', t === 'auto');
+  document.getElementById('manualPanel').style.display = t === 'manual' ? '' : 'none';
+  document.getElementById('autoPanel').classList.toggle('visible', t === 'auto');
+  const autoEx = document.getElementById('autoEx');
+  if (autoEx) autoEx.style.display = t === 'auto' ? 'flex' : 'none';
+}
+
+function onDiffChange() {
+  difficulty = document.getElementById('diffSelect').value;
+  if (!gameActive) buildGrid(); // rebuild grid (clears preselected)
+  else refreshPreselectedDisplay(); // just update look
+}
+
+function setStatus(msg, cls) {
+  const el = document.getElementById('statusMsg');
+  el.textContent = msg;
+  el.className = cls;
+}
+
+function updateProfit() {
+  const mult = currentRow > 0 ? getMult(currentRow - 1, difficulty) : 1.00;
+  const profit = gameActive && currentRow > 0 ? (bet * mult - bet) : 0;
+  document.getElementById('profitMult').textContent = `(${mult.toFixed(2)}×)`;
+  document.getElementById('profitAmount').textContent = `$${formatMoney(profit)}`;
+  document.getElementById('profitDisplay').textContent = (gameActive && currentRow > 0 ? bet * mult : 0).toFixed(8);
+}
+
+// ── GRID BUILD ───────────────────────────────────────────────────────────────
+function buildGrid() {
+  const grid = document.getElementById('towerGrid');
+  const strip = document.getElementById('multStrip');
+  grid.innerHTML = '';
+  strip.innerHTML = '';
+  grid.style.setProperty('--rows', ROWS);
+
+  const config = DIFF_CONFIG[difficulty];
+  const cols = config.cols;
+
+  for (let r = ROWS - 1; r >= 0; r--) {
+    const rowEl = document.createElement('div');
+    rowEl.className = `tower-row cols-${cols}`;
+    rowEl.id = `row-${r}`;
+    for (let c = 0; c < cols; c++) {
+      const cell = document.createElement('button');
+      cell.id = `cell-${r}-${c}`;
+      cell.className = 'tower-cell idle';
+      // attach click for both manual play AND preselection (when no game)
+      cell.addEventListener('click', (ev) => onGridCellClick(r, c, ev));
+      rowEl.appendChild(cell);
+    }
+    grid.appendChild(rowEl);
+  }
+
+  for (let r = ROWS - 1; r >= 0; r--) {
+    const badge = document.createElement('div');
+    badge.className = 'mult-badge';
+    badge.id = `mult-${r}`;
+    badge.textContent = `${getMult(r, difficulty).toFixed(2)}×`;
+    strip.appendChild(badge);
+  }
+
+  // apply preselected visual after build
+  applyPreselectVisuals();
+}
+
+function setCellState(r, c, state, icon) {
+  const cell = document.getElementById(`cell-${r}-${c}`);
+  if (!cell) return;
+  cell.className = `tower-cell ${state}`;
+  cell.innerHTML = icon || '';
+}
+
+const EGG_SVG = `<svg viewBox="0 0 40 48" width="22" height="26" fill="none" xmlns="http://www.w3.org/2000/svg"><ellipse cx="20" cy="26" rx="14" ry="18" fill="#d1d5db" stroke="#9ca3af" stroke-width="2"/><ellipse cx="15" cy="20" rx="3" ry="4" fill="rgba(255,255,255,0.3)"/></svg>`;
+const SKULL_SVG = `<svg viewBox="0 0 40 40" width="26" height="26" xmlns="http://www.w3.org/2000/svg"><circle cx="20" cy="17" r="13" fill="#f97316"/><text x="20" y="22" text-anchor="middle" font-size="16" fill="white">💀</text></svg>`;
+const CHECK_SVG = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M5 13l4 4L19 7" stroke="#4ade80" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+// ── PRESELECT ON TOWER GRID ─────────────────────────────────────────────────
+function onGridCellClick(r, c, ev) {
+  // if game active -> normal move
+  if (gameActive) {
+    if (autoActive) return; // block during auto
+    if (r !== currentRow) return;
+    onCellClick(r, c); // manual play
+    return;
+  }
+
+  // No game active: only allow preselection in auto tab
+  if (autoActive) return;
+  if (currentTab !== 'auto') return;
+
+  // Toggle preselected tile
+  if (preselectedTiles[r] === c) {
+    delete preselectedTiles[r];
+  } else {
+    preselectedTiles[r] = c;
+  }
+  applyPreselectVisuals();
+}
+
+function applyPreselectVisuals() {
+  const config = DIFF_CONFIG[difficulty];
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < config.cols; c++) {
+      const cell = document.getElementById(`cell-${r}-${c}`);
+      if (!cell) continue;
+      // remove preselected class & badge
+      cell.classList.remove('preselected');
+      const oldBadge = cell.querySelector('.preselect-badge');
+      if (oldBadge) oldBadge.remove();
+
+      if (preselectedTiles[r] === c) {
+        cell.classList.add('preselected');
+        // add a small star indicator
+        const badge = document.createElement('span');
+        badge.className = 'preselect-badge';
+        badge.textContent = '';
+        badge.style.fontSize = '1rem';
+        cell.appendChild(badge);
+		
+      }
+    }
+  }
+}
+
+function refreshPreselectedDisplay() {
+  applyPreselectVisuals();
+}
+
+function clearPreselection() {
+  if (gameActive || autoActive) return;
+  preselectedTiles = {};
+  buildGrid();
+  setStatus('Grid tiles cleared', 'idle');
+}
+
+// ── GAME LOGIC ───────────────────────────────────────────────────────────────
+function generateBombs() {
+  rowBombs = [];
+  const config = DIFF_CONFIG[difficulty];
+  const numBombs = config.bombs;
+  const cols = config.cols;
+  for (let r = 0; r < ROWS; r++) {
+    const bombCols = [];
+    while (bombCols.length < numBombs) {
+      const c = Math.floor(Math.random() * cols);
+      if (!bombCols.includes(c)) bombCols.push(c);
+    }
+    rowBombs.push(bombCols);
+  }
+}
+
+function onBetClick() {
+  const b = getBet();
+  if (b <= 0) { setStatus('Enter a valid bet amount', 'lose'); return; }
+  if (b > balance) { setStatus('Insufficient balance', 'lose'); return; }
+
+  balance -= b;
+  bet = b;
+  updateNav();
+  gameActive = true;
+  currentRow = 0;
+  safeChoices = [];
+  bombClicks = [];
+  difficulty = document.getElementById('diffSelect').value;
+
+  generateBombs();
+  buildGrid();  // fresh grid clears preselected look, but we want to keep preselected? better not overwrite
+  // rebuild but preselected object remains -> reapply
+  applyPreselectVisuals(); // but now they are just visual, not used in manual
+  activateRow(0);
+  setStatus('Pick a tile to climb the tower!', 'playing');
+  updateProfit();
+
+  document.getElementById('betBtn').style.display = 'none';
+  document.getElementById('cashoutBtn').style.display = 'block';
+  document.getElementById('randomBtn').disabled = false;
+  document.getElementById('diffSelect').disabled = true;
+  document.getElementById('betAmount').disabled = true;
+}
+
+function activateRow(r) {
+  const config = DIFF_CONFIG[difficulty];
+  for (let c = 0; c < config.cols; c++) {
+    setCellState(r, c, 'active-row', EGG_SVG);
+  }
+  for (let i = 0; i < ROWS; i++) {
+    const badge = document.getElementById(`mult-${i}`);
+    if (badge) {
+      badge.className = i < r ? 'mult-badge passed-mult' : i === r ? 'mult-badge active-mult' : 'mult-badge';
+    }
+  }
+}
+
+function onCellClick(r, c) {
+  if (!gameActive || r !== currentRow) return;
+  const isBomb = rowBombs[r].includes(c);
+
+  if (isBomb) {
+    setCellState(r, c, 'bomb', SKULL_SVG);
+    bombClicks.push({row: r, col: c});
+    showAllSafeTiles();
+    showClickedTiles();
+    gameOver(false);
+  } else {
+    setCellState(r, c, 'safe', EGG_SVG);
+    safeChoices.push({row: r, col: c});
+    const config = DIFF_CONFIG[difficulty];
+    for (let cc = 0; cc < config.cols; cc++) {
+      if (cc !== c) setCellState(r, cc, 'cleared', '');
+    }
+    currentRow++;
+    updateProfit();
+    if (currentRow >= ROWS) {
+      cashout(true);
+    } else {
+      activateRow(currentRow);
+      const mult = getMult(currentRow - 1, difficulty);
+      setStatus(`Row ${currentRow}/${ROWS} cleared! Multiplier: ${mult.toFixed(2)}×`, 'playing');
+    }
+  }
+}
+
+function showAllSafeTiles() {
+  const config = DIFF_CONFIG[difficulty];
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < config.cols; c++) {
+      if (!rowBombs[r].includes(c)) {
+        const wasClicked = safeChoices.some(ch => ch.row === r && ch.col === c);
+        if (!wasClicked) setCellState(r, c, 'revealed-safe', EGG_SVG);
+      }
+    }
+  }
+}
+
+function showClickedTiles() {
+  safeChoices.forEach(choice => {
+    setCellState(choice.row, choice.col, 'safe', EGG_SVG);
+  });
+}
+
+function randomPick() {
+  if (!gameActive) return;
+  const config = DIFF_CONFIG[difficulty];
+  const pick = Math.floor(Math.random() * config.cols);
+  onCellClick(currentRow, pick);
+}
+
+function cashout(isTopWin = false) {
+  if (!gameActive && !isTopWin) return;
+  showAllSafeTiles();
+  showClickedTiles();
+  const mult = currentRow > 0 ? getMult(currentRow - 1, difficulty) : 1.00;
+  const winnings = bet * mult;
+  balance += winnings;
+  updateNav();
+  const profit = winnings - bet;
+  setStatus(`Cashed out! +$${formatMoney(profit)} (${mult.toFixed(2)}×)`, 'win');
+  if (!autoActive) updateStats(profit, true);
+  endGame();
+}
+
+function gameOver(won) {
+  if (won) return;
+  setStatus(`💥 Hit a bomb! Lost $${formatMoney(bet)}`, 'lose');
+  if (!autoActive) updateStats(-bet, false);
+  endGame();
+}
+
+function endGame() {
+  gameActive = false;
+  if (!autoActive) {
+    document.getElementById('betBtn').style.display = 'block';
+    document.getElementById('cashoutBtn').style.display = 'none';
+    document.getElementById('randomBtn').disabled = true;
+    document.getElementById('diffSelect').disabled = false;
+    document.getElementById('betAmount').disabled = false;
+  }
+  updateProfit();
+  document.getElementById('profitMult').textContent = '(1.00×)';
+  document.getElementById('profitAmount').textContent = '$0.00';
+  document.getElementById('profitDisplay').textContent = '0.00000000';
+
+  const elements = document.querySelectorAll('[class*="tower-cell"].active-row');
+  elements.forEach(element => {
+    element.classList.remove('active-row');
+    element.classList.add('cleared');
+    const svgs = element.querySelectorAll('svg');
+    svgs.forEach(svg => svg.remove());
+  });
+  // after game end, reapply preselected visuals (they were hidden)
+  applyPreselectVisuals();
+}
+
+// ── WIN / LOSS MODE (dice-style) ─────────────────────────────────────────────
+let winMode  = 'reset';
+let lossMode = 'reset';
+
+function toggleWin() {
+  winMode = winMode === 'reset' ? 'increase' : 'reset';
+  const btn = document.getElementById('winBtn');
+  btn.textContent = winMode === 'reset' ? 'Reset' : 'Increase';
+  btn.classList.toggle('increase', winMode === 'increase');
+}
+
+function toggleLoss() {
+  lossMode = lossMode === 'reset' ? 'increase' : 'reset';
+  const btn = document.getElementById('lossBtn');
+  btn.textContent = lossMode === 'reset' ? 'Reset' : 'Increase';
+  btn.classList.toggle('increase', lossMode === 'increase');
+}
+
+// ── AUTO PLAY ────────────────────────────────────────────────────────────────
+function startAutoPlay() {
+  // Determine target row from preselected tiles
+  const keys = Object.keys(preselectedTiles).map(Number);
+  if (keys.length === 0) {
+    setStatus('Please pre-select tiles on the tower first', 'lose');
+    return;
+  }
+  keys.sort((a, b) => a - b);
+  const targetRow = keys[keys.length - 1] + 1;
+  // Validate contiguous preselection
+  for (let r = 0; r < targetRow; r++) {
+    if (preselectedTiles[r] === undefined) {
+      setStatus(`Please pre-select tile for Row ${r + 1} (click on tower)`, 'lose');
+      return;
+    }
+  }
+
+  autoBaseBet = getBet();
+  if (autoBaseBet <= 0) { setStatus('Enter a valid bet amount', 'lose'); return; }
+  if (autoBaseBet > balance) { setStatus('Insufficient balance', 'lose'); return; }
+
+  autoCurrentBet = autoBaseBet;
+  autoActive = true;
+  autoRoundsDone = 0;
+  autoWins = 0;
+  autoLosses = 0;
+  autoStartBalance = balance;
+
+  document.getElementById('startAutoBtn').style.display = 'none';
+  document.getElementById('stopAutoBtn').style.display = '';
+  //document.getElementById('autoProgress').classList.add('visible');
+  document.getElementById('diffSelect').disabled = true;
+  document.getElementById('betAmount').disabled = true;
+
+  updateAutoProgress();
+  runAutoRound();
+}
+
+function stopAutoPlay(reason) {
+  autoActive = false;
+  if (autoTimeout) { clearTimeout(autoTimeout); autoTimeout = null; }
+  if (gameActive) {
+    const mult = currentRow > 0 ? getMult(currentRow - 1, difficulty) : 1.00;
+    const winnings = bet * mult;
+    balance += winnings;
+    updateNav();
+    gameActive = false;
+  }
+  document.getElementById('startAutoBtn').style.display = '';
+  document.getElementById('stopAutoBtn').style.display = 'none';
+  document.getElementById('diffSelect').disabled = false;
+  document.getElementById('betAmount').disabled = false;
+  updateAutoProgress();
+  showToast(`Auto stopped — ${autoWins}W / ${autoLosses}L`);
+  setStatus(`Auto stopped: ${reason}`, 'idle');
+  buildGrid();
+}
+
+function runAutoRound() {
+  if (!autoActive) return;
+
+  const betsVal = parseInt(document.getElementById('numBets').value) || 0;
+  const maxRounds = betsVal === 0 ? Infinity : betsVal;
+  if (autoRoundsDone >= maxRounds) { stopAutoPlay('Completed all rounds'); return; }
+
+  const stopProfit = parseFloat(document.getElementById('spI').value) || 0;
+  const stopLoss = parseFloat(document.getElementById('slI').value) || 0;
+  const pnl = balance - autoStartBalance;
+
+  if (stopProfit > 0 && pnl >= stopProfit) { stopAutoPlay(`Profit target $${formatMoney(stopProfit)} reached`); return; }
+  if (stopLoss > 0 && pnl <= -stopLoss) { stopAutoPlay(`Loss limit $${formatMoney(stopLoss)} reached`); return; }
+  if (autoCurrentBet > balance) { stopAutoPlay('Insufficient balance'); return; }
+
+  balance -= autoCurrentBet;
+  bet = autoCurrentBet;
+  updateNav();
+  gameActive = true;
+  currentRow = 0;
+  safeChoices = [];
+  bombClicks = [];
+  difficulty = document.getElementById('diffSelect').value;
+
+  generateBombs();
+  buildGrid();
+  applyPreselectVisuals();
+  activateRow(0);
+  setStatus(`Auto Round ${autoRoundsDone + 1} — Betting $${formatMoney(bet)}`, 'playing');
+  updateProfit();
+
+  const keys = Object.keys(preselectedTiles).map(Number).sort((a, b) => a - b);
+  const targetRow = keys[keys.length - 1] + 1;
+  autoPlayStep(0, targetRow);
+}
+
+function autoPlayStep(row, targetRow) {
+  if (!autoActive || !gameActive) return;
+
+  for (let r = row; r < targetRow; r++) {
+    if (!autoActive || !gameActive) return;
+
+    const col = preselectedTiles[r];
+    if (col === undefined) { stopAutoPlay('Missing tile selection'); return; }
+
+    const isBomb = rowBombs[r].includes(col);
+
+    if (isBomb) {
+      setCellState(r, col, 'bomb', SKULL_SVG);
+      bombClicks.push({row: r, col});
+      showAllSafeTiles();
+      showClickedTiles();
+      setStatus(`💥 Auto Hit Bomb! Lost $${formatMoney(bet)}`, 'lose');
+      endGame();
+      autoRoundsDone++;
+      autoLosses++;
+      updateStats(-bet, false);
+      adjustBetAfterRound(false);
+      updateAutoProgress();
+      autoTimeout = setTimeout(runAutoRound, 200);
+      return;
+    } else {
+      setCellState(r, col, 'safe', EGG_SVG);
+      safeChoices.push({row: r, col});
+      const config = DIFF_CONFIG[difficulty];
+      for (let cc = 0; cc < config.cols; cc++) {
+        if (cc !== col) setCellState(r, cc, 'cleared', '');
+      }
+      currentRow = r + 1;
+    }
+  }
+
+  // All target rows cleared — cash out
+  if (!autoActive || !gameActive) return;
+  const mult = getMult(targetRow - 1, difficulty);
+  const winnings = bet * mult;
+  balance += winnings;
+  updateNav();
+  const profit = winnings - bet;
+  setStatus(`Auto Win! +$${formatMoney(profit)} (${mult.toFixed(2)}×)`, 'win');
+  showAllSafeTiles();
+  showClickedTiles();
+  endGame();
+  autoRoundsDone++;
+  autoWins++;
+  updateStats(profit, true);
+  adjustBetAfterRound(true);
+  updateAutoProgress();
+  autoTimeout = setTimeout(runAutoRound, 200);
+}
+
+function adjustBetAfterRound(won) {
+  const mode = won ? winMode : lossMode;
+  const pctInp = won ? document.getElementById('onWinPct') : document.getElementById('onLossPct');
+  const current = parseFloat(document.getElementById('betAmount').value) || 0;
+
+  let next;
+  if (mode === 'reset') {
+    next = autoBaseBet;
+  } else {
+    const pct = parseFloat(pctInp.value) || 0;
+    next = current * (1 + pct / 100);
+  }
+  next = Math.max(0.01, parseFloat(next.toFixed(2)));
+  autoCurrentBet = next;
+  document.getElementById('betAmount').value = next.toFixed(2);
+}
+
+function updateAutoProgress() {
+  const betsVal = parseInt(document.getElementById('numBets').value) || 0;
+  const total = betsVal === 0 ? Infinity : betsVal;
+  const done = autoRoundsDone;
+  document.getElementById('progCurrent').textContent = done;
+  document.getElementById('progTotal').textContent = total === Infinity ? '∞' : total;
+  document.getElementById('progWins').textContent = autoWins + 'W';
+  document.getElementById('progLosses').textContent = autoLosses + 'L';
+  document.getElementById('progressBarFill').style.width = (total > 0 && total !== Infinity ? (done / total * 100) : 0) + '%';
+}
+
+// ── LIVE STATS ────────────────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+const WIN_COLOR      = 'rgb(74,222,128)';
+const WIN_COLOR_FILL = 'rgba(74,222,128,0.3)';
+const LOSS_COLOR     = 'rgb(248,113,113)';
+const LOSS_COLOR_FILL= 'rgba(248,113,113,0.3)';
+const X_AXIS_COLOR   = '#1e293b';
+const POINT_HOVER_COLOR = '#fff';
+
+let totalProfit   = 0;
+let winCount      = 0;
+let lossCount     = 0;
+let profitHistory = [];
+let statsDragActive = false, statsDragOffsetX = 0, statsDragOffsetY = 0;
+let profitChart   = null;
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  if (!t) return;
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(showToast._timer);
+  showToast._timer = setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+function onChartMouseLeave() { $('chartHoverValue').textContent = ''; }
+
+function initChart() {
+  const canvas = document.getElementById('profitChart');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  if (profitChart) { profitChart.destroy(); profitChart = null; }
+
+  profitChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: Array(profitHistory.length).fill(''),
+      datasets: [{
+        label: 'Profit',
+        data: [...profitHistory],
+        backgroundColor: (context) => {
+          const chart = context.chart;
+          const { ctx, chartArea, scales } = chart;
+          if (!chartArea || !scales.y) return 'transparent';
+          const zeroY = scales.y.getPixelForValue(0);
+          const top = chartArea.top, bottom = chartArea.bottom;
+          const gradient = ctx.createLinearGradient(0, top, 0, bottom);
+          const zeroRatio = Math.max(0, Math.min(1, (zeroY - top) / (bottom - top)));
+          if (zeroRatio <= 0) { gradient.addColorStop(0, LOSS_COLOR_FILL); gradient.addColorStop(1, LOSS_COLOR_FILL); }
+          else if (zeroRatio >= 1) { gradient.addColorStop(0, WIN_COLOR_FILL); gradient.addColorStop(1, WIN_COLOR_FILL); }
+          else {
+            gradient.addColorStop(0, WIN_COLOR_FILL);
+            gradient.addColorStop(zeroRatio, WIN_COLOR_FILL);
+            gradient.addColorStop(zeroRatio, LOSS_COLOR_FILL);
+            gradient.addColorStop(1, LOSS_COLOR_FILL);
+          }
+          return gradient;
+        },
+        fill: 'origin', tension: 0.4,
+        segment: { borderColor: (ctx) => { const y0 = ctx.p0.parsed.y, y1 = ctx.p1.parsed.y; if (y1 === 0) return y0 < 0 ? LOSS_COLOR : WIN_COLOR; return y1 < 0 ? LOSS_COLOR : WIN_COLOR; } },
+        pointRadius: 0, pointHoverRadius: 5,
+        pointHoverBackgroundColor: POINT_HOVER_COLOR,
+        pointHoverBorderColor: POINT_HOVER_COLOR,
+        borderWidth: 2,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: false,
+      interaction: { intersect: false, mode: 'index' },
+      plugins: { legend: { display: false }, tooltip: { enabled: false } },
+      scales: {
+        x: { border: { display: false }, grid: { display: false }, ticks: { display: false } },
+        y: { border: { display: false }, grid: { color: (ctx) => ctx.tick.value === 0 ? X_AXIS_COLOR : undefined, lineWidth: 2 }, ticks: { display: false }, grace: '1%' },
+      },
+      onHover: (event, elements) => {
+        const hoverEl = $('chartHoverValue');
+        if (elements.length) {
+          const value = profitHistory[elements[0].index];
+          hoverEl.textContent = (value >= 0 ? '+' : '') + value.toFixed(2);
+          hoverEl.className = `chart-hover-value ${value >= 0 ? 'pos' : 'neg'}`;
+        } else { hoverEl.textContent = ''; }
+      },
+    },
+  });
+  canvas.removeEventListener('mouseleave', onChartMouseLeave);
+  canvas.addEventListener('mouseleave', onChartMouseLeave);
+}
+
+function updateStats(profit, won) {
+  totalProfit += profit;
+  if (profit > 0) winCount++; else if (profit < 0) lossCount++;
+  profitHistory.push(totalProfit);
+  if (profitHistory.length > 50) profitHistory.shift();
+
+  const profitEl = $('liveProfitVal'), winsEl = $('liveWins'), lossesEl = $('liveLosses');
+  if (profitEl) {
+    profitEl.textContent = (totalProfit >= 0 ? '$' : '-$') + formatMoney(Math.abs(totalProfit));
+    profitEl.classList.toggle('pos', totalProfit >= 0.01);
+    profitEl.classList.toggle('neg', totalProfit <= -0.01);
+  }
+  if (winsEl)   winsEl.textContent   = winCount;
+  if (lossesEl) lossesEl.textContent = lossCount;
+
+  if ($('liveStats').classList.contains('hidden')) return;
+  if (profitChart) {
+    try {
+      profitChart.data.labels = Array(profitHistory.length).fill('');
+      profitChart.data.datasets[0].data = [...profitHistory];
+      profitChart.update('none');
+    } catch(e) { initChart(); }
+  } else { initChart(); }
+}
+
+function resetLiveStats() {
+  totalProfit = 0; winCount = 0; lossCount = 0; profitHistory = [];
+  const profitEl = $('liveProfitVal'), winsEl = $('liveWins'), lossesEl = $('liveLosses'), hoverEl = $('chartHoverValue');
+  if (profitEl) { profitEl.textContent = '$0.00'; profitEl.classList.remove('pos','neg'); }
+  if (winsEl)   winsEl.textContent   = '0';
+  if (lossesEl) lossesEl.textContent = '0';
+  if (hoverEl)  hoverEl.textContent  = '';
+  if (profitChart) { profitChart.data.labels = []; profitChart.data.datasets[0].data = []; profitChart.update('none'); }
+}
+
+function toggleStats() {
+  const panel = $('liveStats'), btn = $('statsToggleBtn');
+  const isHidden = panel.classList.contains('hidden');
+  if (isHidden) {
+    panel.classList.remove('hidden');
+    btn.textContent = 'Hide Live Stats';
+    if (!panel.style.left) {
+      const rect = panel.getBoundingClientRect();
+      panel.style.left = (window.innerWidth - rect.width - 20) + 'px';
+      panel.style.top  = rect.top + 'px';
+      panel.style.right = 'auto';
+    }
+    initChart();
+  } else {
+    panel.classList.add('hidden');
+    btn.textContent = 'Show Live Stats';
+  }
+}
+
+function initStatsDrag() {
+  const panel = $('liveStats'), header = panel ? panel.querySelector('.stats-header') : null;
+  if (!panel || !header) return;
+  header.addEventListener('mousedown', e => {
+    if (panel.classList.contains('hidden')) return;
+    statsDragActive = true;
+    const rect = panel.getBoundingClientRect();
+    panel.style.left = rect.left + 'px'; panel.style.top = rect.top + 'px'; panel.style.right = 'auto';
+    statsDragOffsetX = e.clientX - rect.left; statsDragOffsetY = e.clientY - rect.top;
+    document.addEventListener('mousemove', onStatsDragMove);
+    document.addEventListener('mouseup', onStatsDragEnd);
+  });
+}
+function onStatsDragMove(e) {
+  if (!statsDragActive) return;
+  const panel = $('liveStats'), margin = 8;
+  let x = e.clientX - statsDragOffsetX, y = e.clientY - statsDragOffsetY;
+  const rect = panel.getBoundingClientRect();
+  x = Math.max(margin, Math.min(window.innerWidth  - rect.width  - margin, x));
+  y = Math.max(margin, Math.min(window.innerHeight - rect.height - margin, y));
+  panel.style.left = x + 'px'; panel.style.top = y + 'px';
+}
+function onStatsDragEnd() {
+  statsDragActive = false;
+  document.removeEventListener('mousemove', onStatsDragMove);
+  document.removeEventListener('mouseup', onStatsDragEnd);
+}
+
+// ── INIT ─────────────────────────────────────────────────────────────────────
+buildGrid();
+applyPreselectVisuals();
+updateNav();
+document.getElementById('autoPanel').classList.remove('visible');
+initStatsDrag();
+</script>
+</body>
+</html>
